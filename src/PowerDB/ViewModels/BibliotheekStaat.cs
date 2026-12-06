@@ -5,29 +5,28 @@ namespace PowerDB.ViewModels;
 public sealed class BibliotheekStaat
 {
     readonly LibraryDatabase _db;
-    Dictionary<long, TrackRij> _map = [];
+    readonly Dictionary<long, TrackRij> _map = [];
 
     public BibliotheekStaat(LibraryDatabase db) => _db = db;
 
-    public List<TrackRij> Nummers { get; private set; } = [];
-    public event Action? Veranderd;
+    public LibraryDatabase Db => _db;
 
-    public void Vervang(IReadOnlyList<Track> tracks)
+    public TrackRij? Zoek(long id) => Zorg(id);
+
+    public TrackRij? Zorg(long id)
     {
-        var rijen = new List<TrackRij>(tracks.Count);
-        foreach (var track in tracks)
-        {
-            var rij = new TrackRij(track);
-            rij.Gewijzigd += OpBeoordeling;
-            rijen.Add(rij);
-        }
-
-        Nummers = rijen;
-        _map = rijen.ToDictionary(r => r.Id);
-        Veranderd?.Invoke();
+        if (_map.TryGetValue(id, out var rij))
+            return rij;
+        var track = _db.LeesEen(id);
+        if (track is null)
+            return null;
+        rij = new TrackRij(track);
+        rij.Gewijzigd += OpBeoordeling;
+        _map[id] = rij;
+        return rij;
     }
 
-    public TrackRij? Zoek(long id) => _map.GetValueOrDefault(id);
+    public void Leeg() => _map.Clear();
 
     public void Noteer(long id, int count, DateTime wanneer)
     {
@@ -45,7 +44,7 @@ public sealed class BibliotheekStaat
     public bool WerkBeschikbaarheidBij(IReadOnlyDictionary<long, bool?> perBron)
     {
         var veranderd = false;
-        foreach (var rij in Nummers)
+        foreach (var rij in _map.Values)
         {
             if (!perBron.TryGetValue(rij.BronId, out var online) || rij.BronOnline == online)
                 continue;

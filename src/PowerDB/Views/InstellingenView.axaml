@@ -86,7 +86,7 @@
                 <TextBlock Text="Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld. Mediatoetsen werken als het toetsenbord ze heeft." TextWrapping="Wrap"/>
             </StackPanel>
 
-            <TextBlock Text="Power DB 1.0.3 · door Henk Hooijmans" Foreground="{DynamicResource ZachtBrush}"/>
+            <TextBlock Text="Power DB 1.0.4 · door Henk Hooijmans" Foreground="{DynamicResource ZachtBrush}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

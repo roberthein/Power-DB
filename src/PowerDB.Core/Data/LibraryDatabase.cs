@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 
 namespace PowerDB.Core;
 
-public sealed class LibraryDatabase : IDisposable
+public sealed partial class LibraryDatabase : IDisposable
 {
     readonly SqliteConnection _conn;
     readonly object _poort = new();
@@ -77,6 +77,7 @@ public sealed class LibraryDatabase : IDisposable
                 cmd.Parameters.AddWithValue("$id", id);
                 cmd.ExecuteNonQuery();
                 RuimHoezenBinnen();
+                InvalideerLijst();
             });
         }
     }
@@ -204,6 +205,7 @@ public sealed class LibraryDatabase : IDisposable
             lock (_poort)
                 Transactie(() =>
                 {
+                    InvalideerLijst();
                     for (var i = start; i < eind; i++)
                         UpsertBinnen(sourceId, concepten[i]);
                 });
@@ -227,6 +229,8 @@ public sealed class LibraryDatabase : IDisposable
                     missing.Value = rijMissing ? 1 : 0;
                     cmd.ExecuteNonQuery();
                 }
+
+                InvalideerLijst();
             });
     }
 
@@ -235,7 +239,9 @@ public sealed class LibraryDatabase : IDisposable
         lock (_poort)
         {
             using var cmd = Opdracht("DELETE FROM tracks WHERE missing = 1");
-            return cmd.ExecuteNonQuery();
+            var n = cmd.ExecuteNonQuery();
+            InvalideerLijst();
+            return n;
         }
     }
 
@@ -314,6 +320,7 @@ public sealed class LibraryDatabase : IDisposable
             upd.Parameters.AddWithValue("$c", componist);
             upd.Parameters.AddWithValue("$id", id);
             upd.ExecuteNonQuery();
+            InvalideerLijst();
             return new TrackGegevens(titel, artiest, album, componist, albumArtiest);
         }
     }
@@ -326,6 +333,7 @@ public sealed class LibraryDatabase : IDisposable
             cmd.Parameters.AddWithValue("$r", Math.Clamp(sterren, 0, 5));
             cmd.Parameters.AddWithValue("$id", id);
             cmd.ExecuteNonQuery();
+            InvalideerLijst();
         }
     }
 
@@ -341,6 +349,7 @@ public sealed class LibraryDatabase : IDisposable
             cmd.Parameters.AddWithValue("$t", Tijd(utc));
             cmd.Parameters.AddWithValue("$id", id);
             cmd.ExecuteNonQuery();
+            InvalideerLijst();
         }
     }
 
@@ -877,6 +886,7 @@ public sealed class LibraryDatabase : IDisposable
                     n += Herschrijf("scan_issues", "file_path", van, naar);
                     WerkSchijvenBij();
                 });
+                InvalideerLijst();
                 return n;
             }
             catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
@@ -914,6 +924,8 @@ public sealed class LibraryDatabase : IDisposable
                 upd.ExecuteNonQuery();
             }
 
+            if (updates.Count > 0)
+                InvalideerLijst();
             return updates.Count;
         }
     }
@@ -953,6 +965,8 @@ public sealed class LibraryDatabase : IDisposable
                 upd.ExecuteNonQuery();
             }
 
+            if (updates.Count > 0)
+                InvalideerLijst();
             return updates.Count;
         }
     }
@@ -1038,7 +1052,7 @@ public sealed class LibraryDatabase : IDisposable
     {
         if (_conn.State != ConnectionState.Open)
             _conn.Open();
-        using (var pragma = Opdracht("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;"))
+        using (var pragma = Opdracht("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456;"))
             pragma.ExecuteNonQuery();
         using var journal = Opdracht("PRAGMA journal_mode=WAL;");
         journal.ExecuteScalar();
@@ -1124,9 +1138,16 @@ public sealed class LibraryDatabase : IDisposable
     {
         using var versieCmd = Opdracht("PRAGMA user_version");
         var versie = Convert.ToInt32(versieCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (versie >= 4)
+        if (versie >= 5)
         {
             ZorgCoverLeeg();
+            return;
+        }
+
+        if (versie == 0)
+        {
+            MaakSchema();
+            MaakZoekindex();
             return;
         }
 
@@ -1151,9 +1172,13 @@ public sealed class LibraryDatabase : IDisposable
         {
             ZorgCoverLeeg();
             MaakBewerking();
-            return;
         }
 
+        MaakZoekindex();
+    }
+
+    void MaakSchema()
+    {
         using var cmd = Opdracht("""
             CREATE TABLE sources (
                 id INTEGER PRIMARY KEY,

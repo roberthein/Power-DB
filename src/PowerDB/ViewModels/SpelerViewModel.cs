@@ -233,10 +233,18 @@ public partial class SpelerViewModel : ObservableObject
         BewaarEqualizer(value.Naam);
     }
 
-    public async Task Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start)
+    public async Task Afspelen(IReadOnlyList<long> ids, TrackRij start)
     {
-        var ids = zichtbaar.Select(r => r.Id).ToList();
-        var index = Math.Max(0, ids.IndexOf(start.Id));
+        var index = 0;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (ids[i] == start.Id)
+            {
+                index = i;
+                break;
+            }
+        }
+
         _wachtrij.Play(ids, index);
         if (start.BronOnline == false)
         {
@@ -618,7 +626,19 @@ public partial class SpelerViewModel : ObservableObject
     void BouwWachtrij()
     {
         Wachtrij.Clear();
-        for (var i = 0; i < _wachtrij.Ids.Count; i++)
+        var totaal = _wachtrij.Ids.Count;
+        if (totaal == 0)
+        {
+            OnPropertyChanged(nameof(WachtrijLeeg));
+            return;
+        }
+
+        const int venster = 240;
+        var huidig = _wachtrij.Index < 0 ? 0 : _wachtrij.Index;
+        var start = Math.Max(0, huidig - 40);
+        var eind = Math.Min(totaal, start + venster);
+        start = Math.Max(0, eind - venster);
+        for (var i = start; i < eind; i++)
         {
             var rij = _staat.Zoek(_wachtrij.Ids[i]);
             Wachtrij.Add(new WachtrijRegel

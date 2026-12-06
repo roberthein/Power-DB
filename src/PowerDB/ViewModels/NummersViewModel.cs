@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PowerDB.Core;
 
@@ -10,6 +10,7 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
     string _zoek = "";
     string _kolom = "standaard";
     bool _af;
+    int _generatie;
 
     public NummersViewModel(BibliotheekStaat staat, ITrackActies acties, MainViewModel hoofd, TabelOpslag tabel)
     {
@@ -17,6 +18,7 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
         Acties = acties;
         Hoofd = hoofd;
         Tabel = tabel;
+        Rijen = new TrackVenster(staat, []);
         (_kolom, _af) = tabel.SorteerVan(SorteerSleutel, "standaard", false);
     }
 
@@ -27,31 +29,23 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
     public bool KanSorteren => true;
     public TrackRij? GekozenRij { get; set; }
     public long SelecteerId { get; set; }
+    public Action? NaTeller { get; set; }
 
-    [ObservableProperty] public partial ObservableCollection<TrackRij> Rijen { get; set; } = [];
+    [ObservableProperty] public partial TrackVenster Rijen { get; set; }
     [ObservableProperty] public partial string Teller { get; set; } = "";
-    [ObservableProperty] public partial bool Leeg { get; set; } = true;
+    [ObservableProperty] public partial bool Leeg { get; set; }
     [ObservableProperty] public partial bool GeenResultaat { get; set; }
+
+    partial void OnTellerChanged(string value) => NaTeller?.Invoke();
 
     public void ZetZoek(string zoek)
     {
         _zoek = zoek;
-        Ververs();
+        Teller = string.IsNullOrWhiteSpace(zoek) ? "Laden…" : "Zoeken…";
+        _ = LaadAsync();
     }
 
-    public void Ververs()
-    {
-        var alles = _staat.Nummers;
-        Leeg = alles.Count == 0;
-        var gefilterd = string.IsNullOrWhiteSpace(_zoek) ? alles : alles.Where(r => r.PastBij(_zoek));
-        Rijen = new ObservableCollection<TrackRij>(RijSorter.Sorteer(gefilterd, _kolom, _af));
-        GeenResultaat = !Leeg && Rijen.Count == 0;
-        Teller = Leeg
-            ? ""
-            : string.IsNullOrWhiteSpace(_zoek)
-                ? Nl.Aantal(Rijen.Count, "nummer", "nummers")
-                : $"{Nl.Getal(Rijen.Count)} van {Nl.Getal(alles.Count)}";
-    }
+    public void Ververs() => ZetZoek(_zoek);
 
     public void Sorteer(string kolom)
     {
@@ -65,5 +59,49 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
 
         Tabel.ZetSorteer(SorteerSleutel, _kolom, _af);
         Ververs();
+    }
+
+    async Task LaadAsync()
+    {
+        var gen = ++_generatie;
+        var zoek = _zoek;
+        var kolom = _kolom;
+        var af = _af;
+        NummerVenster venster;
+        try
+        {
+            venster = await Task.Run(() => _staat.Db.ZoekNummers(zoek, kolom, af));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Nummers laden mislukt: " + ex.Message);
+            return;
+        }
+
+        if (gen != _generatie)
+            return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (gen != _generatie)
+                return;
+            Toon(venster, zoek);
+        });
+    }
+
+    void Toon(NummerVenster venster, string zoek)
+    {
+        var zoekt = !string.IsNullOrWhiteSpace(zoek);
+        Leeg = !zoekt && !venster.IndexBezig && venster.Totaal == 0;
+        GeenResultaat = zoekt && !venster.IndexBezig && venster.Totaal == 0;
+        Rijen = new TrackVenster(_staat, venster.Ids);
+        Teller = venster.IndexBezig
+            ? "Zoekindex wordt bijgewerkt…"
+            : Leeg
+                ? ""
+                : !zoekt
+                    ? Nl.Aantal(venster.Totaal, "nummer", "nummers")
+                    : venster.Afgekapt
+                        ? $"{Nl.Getal(venster.Ids.Length)} van {Nl.Getal(venster.Totaal)} — verfijn de zoekopdracht"
+                        : $"{Nl.Getal(venster.Ids.Length)} van {Nl.Getal(venster.Totaal)}";
     }
 }

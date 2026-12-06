@@ -85,7 +85,7 @@ public partial class TrackTabel : UserControl
             return;
         if (e.Source is Visual bron && bron.FindAncestorOfType<Sterren>() is not null)
             return;
-        scherm.Acties.Afspelen(Zichtbaar(), track);
+        scherm.Acties.Afspelen(ZichtbareIds(), track);
         e.Handled = true;
     }
 
@@ -108,7 +108,7 @@ public partial class TrackTabel : UserControl
         }
 
         var menu = new ContextMenu();
-        menu.Items.Add(Item("Afspelen", () => scherm.Acties.Afspelen(Zichtbaar(), track)));
+        menu.Items.Add(Item("Afspelen", () => scherm.Acties.Afspelen(ZichtbareIds(), track)));
         menu.Items.Add(Item("Gegevens wijzigen…", () => scherm.Acties.WijzigGegevens(track)));
         menu.Items.Add(Item("Toevoegen aan wachtrij", () => scherm.Acties.NaarWachtrij(gekozen)));
         menu.Items.Add(Item("Als volgende afspelen", () => scherm.Acties.AlsVolgende(gekozen)));
@@ -121,21 +121,17 @@ public partial class TrackTabel : UserControl
 
     void KiesRij()
     {
-        if (SelecteerId <= 0 || Grid.ItemsSource is not System.Collections.IEnumerable items)
+        if (SelecteerId <= 0 || Grid.ItemsSource is not TrackVenster venster)
             return;
-        foreach (var item in items)
-        {
-            if (item is TrackRij rij && rij.Id == SelecteerId)
-            {
-                Grid.SelectedItem = rij;
-                Grid.ScrollIntoView(rij, null);
-                return;
-            }
-        }
+        var rij = venster.Zoek(SelecteerId);
+        if (rij is null)
+            return;
+        Grid.SelectedItem = rij;
+        Grid.ScrollIntoView(rij, null);
     }
 
-    List<TrackRij> Zichtbaar() =>
-        Grid.ItemsSource?.OfType<TrackRij>().ToList() ?? [];
+    IReadOnlyList<long> ZichtbareIds() =>
+        Grid.ItemsSource is TrackVenster venster ? venster.Ids : [];
 
     static MenuItem SterrenMenu(ITrackScherm scherm, List<TrackRij> gekozen)
     {

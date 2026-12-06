@@ -15,6 +15,6 @@ public partial class GroepView : UserControl
     {
         if (DataContext is not GroepPaginaViewModel model || model.Rijen.Count == 0)
             return;
-        model.Acties.Afspelen(model.Rijen.ToList(), model.Rijen[0]);
+        model.Acties.Afspelen(model.Rijen.Ids, model.Rijen[0]);
     }
 }

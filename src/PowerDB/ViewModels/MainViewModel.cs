@@ -58,6 +58,14 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Selecties = new GroepPaginaViewModel(GroepSoort.Selecties, Staat, this, Tabel);
         Duplicaten = new GroepPaginaViewModel(GroepSoort.Duplicaten, Staat, this, Tabel);
         Afspeellijsten = new AfspeellijstenViewModel(_db, Staat, this, Tabel);
+        Nummers.NaTeller = WerkTeller;
+        Albums.NaTeller = WerkTeller;
+        Artiesten.NaTeller = WerkTeller;
+        Genres.NaTeller = WerkTeller;
+        Mappen.NaTeller = WerkTeller;
+        Selecties.NaTeller = WerkTeller;
+        Afspeellijsten.NaTeller = WerkTeller;
+        Duplicaten.NaTeller = WerkTeller;
         Instellingen = new InstellingenViewModel(
             _db, Uiterlijk, Voorkeuren, this, Bewaar, Inlezen, VerwijderOntbrekend, () => _ = HerlaadAsync());
         _scanner = new LibraryScanner(_db);
@@ -168,7 +176,8 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         OnPropertyChanged(nameof(IsDuplicaten));
         OnPropertyChanged(nameof(IsInstellingen));
         OnPropertyChanged(nameof(Kop));
-        WerkTeller();
+        if (Geladen)
+            PasZoek();
     }
 
     partial void OnZoekChanged(string value)
@@ -273,10 +282,10 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         await InlezenLijst(nieuw);
     }
 
-    public void Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start)
+    public void Afspelen(IReadOnlyList<long> ids, TrackRij start)
     {
         ToonStart = false;
-        _ = Speler.Afspelen(zichtbaar, start);
+        _ = Speler.Afspelen(ids, start);
     }
 
     public void NaarWachtrij(IReadOnlyList<TrackRij> gekozen) => Speler.NaarWachtrij(gekozen);
@@ -404,22 +413,40 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     async Task HerlaadAsync()
     {
         var generatie = Interlocked.Increment(ref _herlaad);
-        var tracks = await Task.Run(() => _db.AlleTracks());
+        var (totalen, indexKlaar) = await Task.Run(() => (_db.Totalen(), _db.ZoekindexKlaar));
         if (generatie != _herlaad)
             return;
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (generatie != _herlaad)
                 return;
-            Staat.Vervang(tracks);
-            ZetTotalen(_db.Totalen());
+            Staat.Leeg();
+            ZetTotalen(totalen);
             PasZoek();
-            Afspeellijsten.Ververs();
             Instellingen.Ververs();
             ZaaiBeschikbaarheid();
             Geladen = true;
             Speler.WerkHoesBij();
         });
+        if (!indexKlaar)
+            _ = BouwIndexAsync();
+    }
+
+    async Task BouwIndexAsync()
+    {
+        try
+        {
+            await Task.Run(() => _db.BouwZoekindex());
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!_leven.IsCancellationRequested)
+                    PasZoek();
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Zoekindex: " + ex.Message);
+        }
     }
 
     void ToonVoortgang(ScanProgress p)
@@ -460,15 +487,36 @@ public partial class MainViewModel : ObservableObject, ITrackActies
 
     void PasZoek()
     {
-        Nummers.ZetZoek(_zoekConcept);
-        Albums.ZetZoek(_zoekConcept);
-        Artiesten.ZetZoek(_zoekConcept);
-        Genres.ZetZoek(_zoekConcept);
-        Mappen.ZetZoek(_zoekConcept);
-        Selecties.ZetZoek(_zoekConcept);
-        Afspeellijsten.ZetZoek(_zoekConcept);
-        Duplicaten.ZetZoek(_zoekConcept);
-        WerkTeller();
+        switch (Scherm)
+        {
+            case Scherm.Nummers:
+                Nummers.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Albums:
+                Albums.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Artiesten:
+                Artiesten.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Genres:
+                Genres.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Mappen:
+                Mappen.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Selecties:
+                Selecties.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Afspeellijsten:
+                Afspeellijsten.ZetZoek(_zoekConcept);
+                break;
+            case Scherm.Duplicaten:
+                Duplicaten.ZetZoek(_zoekConcept);
+                break;
+            default:
+                Teller = "";
+                break;
+        }
     }
 
     void WerkTeller()

@@ -26,6 +26,7 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
         _staat = staat;
         Acties = acties;
         Tabel = tabel;
+        Rijen = new TrackVenster(staat, []);
     }
 
     public ITrackActies Acties { get; }
@@ -36,8 +37,11 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
 
     [ObservableProperty] public partial ObservableCollection<LijstRij> Lijsten { get; set; } = [];
     [ObservableProperty] public partial LijstRij? Geselecteerd { get; set; }
-    [ObservableProperty] public partial ObservableCollection<TrackRij> Rijen { get; set; } = [];
+    [ObservableProperty] public partial TrackVenster Rijen { get; set; }
+    public Action? NaTeller { get; set; }
     [ObservableProperty] public partial string Teller { get; set; } = "";
+
+    partial void OnTellerChanged(string value) => NaTeller?.Invoke();
     [ObservableProperty] public partial bool Leeg { get; set; } = true;
     [ObservableProperty] public partial bool GeenResultaat { get; set; }
     [ObservableProperty] public partial long SelecteerId { get; set; }
@@ -59,15 +63,19 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
                 Meta = Nl.Aantal(p.Count, "nummer", "nummers")
             })
             .ToList();
-        var gemaakt = alles.Where(lijst => string.IsNullOrWhiteSpace(_zoek) || LijstZichtbaar(lijst)).ToList();
+        var zoekt = !string.IsNullOrWhiteSpace(_zoek);
+        var hits = zoekt ? _db.AfspeellijstenMet(_zoek) : [];
+        var gemaakt = alles.Where(lijst => !zoekt || Zoeker.Past(_zoek, lijst.Naam) || hits.Contains(lijst.Id)).ToList();
         Lijsten = new ObservableCollection<LijstRij>(gemaakt);
         Leeg = alles.Count == 0;
         GeenResultaat = !Leeg && Lijsten.Count == 0;
         Teller = Leeg
             ? ""
-            : string.IsNullOrWhiteSpace(_zoek)
-                ? Nl.Aantal(Lijsten.Count, "afspeellijst", "afspeellijsten")
-                : $"{Nl.Getal(Lijsten.Count)} van {Nl.Getal(alles.Count)}";
+            : zoekt && !_db.ZoekindexKlaar
+                ? "Zoekindex wordt bijgewerkt…"
+                : !zoekt
+                    ? Nl.Aantal(Lijsten.Count, "afspeellijst", "afspeellijsten")
+                    : $"{Nl.Getal(Lijsten.Count)} van {Nl.Getal(alles.Count)}";
         Geselecteerd = Lijsten.FirstOrDefault(l => l.Id == id) ?? Lijsten.FirstOrDefault();
         Vul();
     }
@@ -149,7 +157,7 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
         if (Rijen.Count == 0)
             return;
         var start = GekozenRij ?? Rijen[0];
-        Acties.Afspelen(Rijen.ToList(), start);
+        Acties.Afspelen(Rijen.Ids, start);
     }
 
     void Verplaats(int delta)
@@ -161,41 +169,18 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
         Vul();
         SelecteerId = 0;
         SelecteerId = id;
-        GekozenRij = Rijen.FirstOrDefault(r => r.Id == id);
+        GekozenRij = Rijen.Zoek(id);
     }
 
     void Vul()
     {
         if (Geselecteerd is null)
         {
-            Rijen = [];
+            Rijen = new TrackVenster(_staat, []);
             return;
         }
 
-        var rijen = new List<TrackRij>();
-        foreach (var id in _db.AfspeellijstIds(Geselecteerd.Id))
-        {
-            var rij = _staat.Zoek(id);
-            if (rij is null)
-                continue;
-            if (string.IsNullOrWhiteSpace(_zoek) || Zoeker.Past(_zoek, Geselecteerd.Naam) || rij.PastBij(_zoek))
-                rijen.Add(rij);
-        }
-
-        Rijen = new ObservableCollection<TrackRij>(rijen);
-    }
-
-    bool LijstZichtbaar(LijstRij lijst)
-    {
-        if (Zoeker.Past(_zoek, lijst.Naam))
-            return true;
-        foreach (var id in _db.AfspeellijstIds(lijst.Id))
-        {
-            var rij = _staat.Zoek(id);
-            if (rij is not null && rij.PastBij(_zoek))
-                return true;
-        }
-
-        return false;
+        var alles = string.IsNullOrWhiteSpace(_zoek) || Zoeker.Past(_zoek, Geselecteerd.Naam);
+        Rijen = new TrackVenster(_staat, _db.AfspeellijstIdsVoor(Geselecteerd.Id, _zoek, alles));
     }
 }

@@ -189,7 +189,7 @@ public partial class TrackRij : ObservableObject
 
 public interface ITrackActies
 {
-    void Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start);
+    void Afspelen(IReadOnlyList<long> ids, TrackRij start);
     void NaarWachtrij(IReadOnlyList<TrackRij> gekozen);
     void AlsVolgende(IReadOnlyList<TrackRij> gekozen);
     void Beoordeling(IReadOnlyList<TrackRij> gekozen, int sterren);
@@ -204,7 +204,7 @@ public interface ITrackScherm
     ITrackActies Acties { get; }
     bool KanSorteren { get; }
     TrackRij? GekozenRij { get; set; }
-    ObservableCollection<TrackRij> Rijen { get; set; }
+    TrackVenster Rijen { get; set; }
     long SelecteerId { get; set; }
     TabelOpslag Tabel { get; }
     string SorteerSleutel { get; }

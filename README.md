@@ -4,7 +4,7 @@ Power DB is een database voor de muziek op één computer, door Henk Hooijmans. 
 
 De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu links volgt het thema: wit in licht, donker in donker. Licht en donker hebben elk één blauw.
 
-De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.3-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
+De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.4-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
 
 ![Startscherm](docs/start.png)
 
@@ -12,7 +12,7 @@ De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberth
 
 1. Open de database vanaf het startscherm. Daar zie je meteen hoeveel records, nummers en albums erin staan.
 2. Plak een pad (`D:\Muziek`, `\\nas\muziek` of `/Volumes/Muziek`), kies een map, of kies een schijf. Toevoegen leest alles, ook in submappen. Tijdens het schrijven naar de database blijft het importeerscherm in beeld.
-3. Zoek, sorteer en blader via Nummers, Albums, Artiesten, Genres, Mappen en Afspeellijsten. Het zoekveld filtert het scherm waar je bent.
+3. Zoek, sorteer en blader via Nummers, Albums, Artiesten, Genres, Mappen en Afspeellijsten. Het zoekveld filtert alleen het scherm waar je bent. Elk woord moet voorkomen; accenten en hoofdletters tellen niet mee.
 4. Dubbelklik een nummer om het af te spelen zolang de schijf bereikbaar is. Ontbreekt de schijf, dan blijft het nummer in de speler staan, met de hoes als die er is, en een melding noemt de schijf bij naam.
 5. Geef sterren, maak afspeellijsten en bekijk duplicaten. Power DB verwijdert geen muziekbestanden.
 6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de database. Daar bewaar je ook een kopie van de database, of lees je een kopie van een andere computer in.
@@ -36,6 +36,8 @@ De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberth
 Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld.
 
 Een hoes die bij het inlezen in het bestand zat, wordt in de database bewaard. Die reist mee als je de database naar een andere computer kopieert. Rechtsklik een nummer en kies Gegevens wijzigen om titel, artiest, album of componist in de database te verbeteren. Power DB schrijft niets terug in de muziekbestanden, en een latere scan laat die verbetering staan.
+
+Zoeken en bladeren lopen via een index in de database, zodat een grote collectie snel blijft. De index wordt bij de eerste start van deze versie opgebouwd. Bij een grote database gebeurt dat op de achtergrond; tot die klaar is, meldt het zoekveld „Zoekindex wordt bijgewerkt…”. Een heel brede zoekopdracht toont de eerste 20.000 treffers en vraagt om de zoekopdracht te verfijnen. Het albumraster toont maximaal 480 hoezen tegelijk; de teller noemt het totaal.
 
 ## Donker thema
 
@@ -75,7 +77,7 @@ Onder Instellingen kies je **Kopie opslaan…**. Het bestand heet bijvoorbeeld `
 
 ## Windows
 
-De kant-en-klare versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.3). Download `PowerDB-1.0.3-win-x64.zip`, pak hem uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
+De kant-en-klare versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.4). Download `PowerDB-1.0.4-win-x64.zip`, pak hem uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
 
 `PowerDB.exe` heeft de andere bestanden in die map nodig. Daarin zit LibVLC van VideoLAN (LGPL) om mp3, wav, flac, m4a, ogg, opus, wma, ape en vergelijkbare bestanden af te spelen.
 

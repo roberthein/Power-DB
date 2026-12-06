@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PowerDB.Core;
 
@@ -16,14 +17,16 @@ public enum GroepSoort
 
 public sealed class GroepRij
 {
+    public required string Soort { get; init; }
     public required string Sleutel { get; init; }
+    public string Sleutel2 { get; init; } = "";
+    public long BronId { get; init; }
     public required string Titel { get; init; }
     public required string Subtitel { get; init; }
     public required string Meta { get; init; }
     public required string Letter { get; init; }
     public string? HoesPad { get; init; }
     public long CoverId { get; init; }
-    public required long[] Ids { get; init; }
     public bool HeeftSubtitel => Subtitel.Length > 0;
 }
 
@@ -34,6 +37,9 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
     string _zoek = "";
     string _kolom;
     bool _af;
+    int _generatie;
+    int _trackGeneratie;
+    bool _onderdruk;
 
     public GroepPaginaViewModel(GroepSoort soort, BibliotheekStaat staat, ITrackActies acties, TabelOpslag tabel)
     {
@@ -41,6 +47,7 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         _staat = staat;
         Acties = acties;
         Tabel = tabel;
+        Rijen = new TrackVenster(staat, []);
         _kolom = soort switch
         {
             GroepSoort.Albums => "nummer",
@@ -82,43 +89,32 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
     public string Uitleg { get; }
     public bool HeeftUitleg => Uitleg.Length > 0;
     public string LeegTekst { get; }
+    public Action? NaTeller { get; set; }
 
     [ObservableProperty] public partial ObservableCollection<GroepRij> Groepen { get; set; } = [];
     [ObservableProperty] public partial GroepRij? Geselecteerd { get; set; }
-    [ObservableProperty] public partial ObservableCollection<TrackRij> Rijen { get; set; } = [];
+    [ObservableProperty] public partial TrackVenster Rijen { get; set; }
     [ObservableProperty] public partial string Teller { get; set; } = "";
-    [ObservableProperty] public partial bool Leeg { get; set; } = true;
+    [ObservableProperty] public partial bool Leeg { get; set; }
+
+    partial void OnTellerChanged(string value) => NaTeller?.Invoke();
 
     public void ZetZoek(string zoek)
     {
         _zoek = zoek;
-        Ververs();
+        Teller = string.IsNullOrWhiteSpace(zoek) ? "Laden…" : "Zoeken…";
+        _trackGeneratie++;
+        _ = LaadGroepen();
     }
 
-    public void Ververs()
+    public void Ververs() => ZetZoek(_zoek);
+
+    partial void OnGeselecteerdChanged(GroepRij? value)
     {
-        var alles = _staat.Nummers;
-        var gemaakt = Bouw(alles);
-        var zichtbaar = new List<GroepRij>();
-        foreach (var groep in gemaakt)
-        {
-            if (string.IsNullOrWhiteSpace(_zoek) || GroepZichtbaar(groep))
-                zichtbaar.Add(groep);
-        }
-
-        var sleutel = Geselecteerd?.Sleutel;
-        Groepen = new ObservableCollection<GroepRij>(zichtbaar);
-        Leeg = Groepen.Count == 0;
-        Teller = Leeg
-            ? ""
-            : _soort == GroepSoort.Selecties
-                ? Nl.Aantal(Groepen.Count, "selectie", "selecties")
-                : Nl.Aantal(Groepen.Count, "groep", "groepen");
-        Geselecteerd = Groepen.FirstOrDefault(g => g.Sleutel == sleutel) ?? Groepen.FirstOrDefault();
-        VulTracks();
+        if (_onderdruk)
+            return;
+        _ = LaadTracks();
     }
-
-    partial void OnGeselecteerdChanged(GroepRij? value) => VulTracks();
 
     public void Sorteer(string kolom)
     {
@@ -131,153 +127,139 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         }
 
         Tabel.ZetSorteer(SorteerSleutel, _kolom, _af);
-        VulTracks();
+        _ = LaadTracks();
     }
 
-    void VulTracks()
+    async Task LaadGroepen()
     {
-        if (Geselecteerd is null)
+        var gen = ++_generatie;
+        var zoek = _zoek;
+        GroepLading lading;
+        try
         {
-            Rijen = [];
+            lading = await Task.Run(() => Laad(zoek));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Groepen laden mislukt: " + ex.Message);
             return;
         }
 
-        var leden = new List<TrackRij>();
-        foreach (var id in Geselecteerd.Ids)
+        if (gen != _generatie)
+            return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var rij = _staat.Zoek(id);
-            if (rij is null)
-                continue;
-            if (string.IsNullOrWhiteSpace(_zoek) || Zoeker.Past(_zoek, Geselecteerd.Titel, Geselecteerd.Subtitel) || rij.PastBij(_zoek))
-                leden.Add(rij);
-        }
-
-        Rijen = new ObservableCollection<TrackRij>(RijSorter.Sorteer(leden, _kolom, _af));
+            if (gen != _generatie)
+                return;
+            var vorige = Geselecteerd;
+            var rijen = lading.Groepen.Select(NaarRij).ToList();
+            Groepen = new ObservableCollection<GroepRij>(rijen);
+            Leeg = !lading.IndexBezig && Groepen.Count == 0;
+            Teller = lading.IndexBezig
+                ? "Zoekindex wordt bijgewerkt…"
+                : TellerVan(lading.Totaal, Groepen.Count);
+            _onderdruk = true;
+            Geselecteerd = Groepen.FirstOrDefault(g => Zelfde(g, vorige)) ?? Groepen.FirstOrDefault();
+            _onderdruk = false;
+            _ = LaadTracks();
+        });
     }
 
-    bool GroepZichtbaar(GroepRij groep)
+    GroepLading Laad(string zoek) => _soort switch
     {
-        if (Zoeker.Past(_zoek, groep.Titel, groep.Subtitel))
-            return true;
-        foreach (var id in groep.Ids)
-        {
-            var rij = _staat.Zoek(id);
-            if (rij is not null && rij.PastBij(_zoek))
-                return true;
-        }
-
-        return false;
-    }
-
-    List<GroepRij> Bouw(IReadOnlyList<TrackRij> alles) => _soort switch
-    {
-        GroepSoort.Albums => Groepeer(alles, t => (Nl.Vouw(t.AlbumArtiest), Nl.Vouw(t.Album)), t => t.Album, t => t.AlbumArtiest, true)
-            .OrderBy(g => g.Subtitel, Nl.Vergelijk).ThenBy(g => g.Titel, Nl.Vergelijk).ToList(),
-        GroepSoort.Artiesten => Groepeer(alles, t => (Nl.Vouw(t.Artiest), ""), t => t.Artiest, t => AlbumsVan(t.Artiest, alles), false),
-        GroepSoort.Genres => Groepeer(alles, t => (Nl.Vouw(string.IsNullOrWhiteSpace(t.Genre) ? "Zonder genre" : t.Genre), ""), t => string.IsNullOrWhiteSpace(t.Genre) ? "Zonder genre" : t.Genre, _ => "", false),
-        GroepSoort.Mappen => Groepeer(alles, t => (t.Map, t.BronId.ToString()), t => PadNaam(t.Map), t => t.Map, false),
-        GroepSoort.Selecties => Selecties(alles),
-        _ => Duplicaten(alles)
+        GroepSoort.Albums => _staat.Db.ZoekAlbums(zoek),
+        GroepSoort.Artiesten => _staat.Db.ZoekArtiesten(zoek),
+        GroepSoort.Genres => _staat.Db.ZoekGenres(zoek),
+        GroepSoort.Mappen => _staat.Db.ZoekMappen(zoek),
+        GroepSoort.Selecties => _staat.Db.ZoekSelecties(zoek),
+        _ => _staat.Db.ZoekDuplicaten(zoek)
     };
 
-    List<GroepRij> Selecties(IReadOnlyList<TrackRij> alles)
+    async Task LaadTracks()
     {
-        var grens = DateTime.UtcNow.AddDays(-90);
-        var lijst = new List<GroepRij>
+        var gen = ++_trackGeneratie;
+        var groep = Geselecteerd;
+        if (groep is null)
         {
-            Selectie("vijf", "Vijf sterren", "Beoordeling 5", alles.Where(t => t.Beoordeling == 5)),
-            Selectie("nooit", "Nooit afgespeeld", "Nog geen afspeelbeurt", alles.Where(t => t.Afspeelbeurten == 0)),
-            Selectie("recent", "Onlangs toegevoegd", "De laatste 90 dagen", alles.Where(t => t.Toegevoegd >= grens)),
-            Selectie("schijf", "Op deze schijf", "Nu bereikbaar", alles.Where(t => t.Beschikbaar)),
-            Selectie("mist", "Ontbrekend", "Niet bereikbaar", alles.Where(t => !t.Beschikbaar))
-        };
-        foreach (var groep in alles.GroupBy(t => string.IsNullOrWhiteSpace(t.SchijfNaam) ? t.BronLabel : t.SchijfNaam)
-                     .OrderBy(g => g.Key, Nl.Vergelijk))
-        {
-            var online = groep.Any(t => t.BronOnline == true);
-            lijst.Add(Selectie(
-                "disk:" + groep.Key,
-                groep.Key,
-                online ? "Aangesloten" : "Niet aangesloten",
-                groep));
+            Rijen = new TrackVenster(_staat, []);
+            return;
         }
 
-        return lijst;
+        var zoek = _zoek;
+        var alles = string.IsNullOrWhiteSpace(zoek) || Zoeker.Past(zoek, groep.Titel, groep.Subtitel);
+        var kolom = _kolom;
+        var af = _af;
+        long[] ids;
+        try
+        {
+            ids = await Task.Run(() => _staat.Db.IdsVan(groep.Soort, groep.Sleutel, groep.Sleutel2, groep.BronId, zoek, alles, kolom, af));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Nummers van groep laden mislukt: " + ex.Message);
+            return;
+        }
+
+        if (gen != _trackGeneratie)
+            return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (gen != _trackGeneratie)
+                return;
+            Rijen = new TrackVenster(_staat, ids);
+        });
     }
 
-    GroepRij Selectie(string sleutel, string titel, string sub, IEnumerable<TrackRij> leden)
+    GroepRij NaarRij(GroepInfo info)
     {
-        var ids = leden.Select(t => t.Id).ToArray();
+        var subtitel = info.Soort == "artiest"
+            ? Nl.Aantal(info.Extra, "album", "albums")
+            : info.Subtitel;
+        var meta = info.Soort switch
+        {
+            "duplicaat" => Nl.Aantal(info.Aantal, "exemplaar", "exemplaren"),
+            "selectie" => Nl.Aantal(info.Aantal, "nummer", "nummers"),
+            _ => Nl.Aantal(info.Aantal, "nummer", "nummers") + " · " + Nl.Duur((int)Math.Min(int.MaxValue, info.DuurMs))
+        };
         return new GroepRij
         {
-            Sleutel = sleutel,
-            Titel = titel,
-            Subtitel = sub,
-            Meta = Nl.Aantal(ids.Length, "nummer", "nummers"),
-            Letter = LetterVan(titel),
-            Ids = ids
+            Soort = info.Soort,
+            Sleutel = info.Sleutel,
+            Sleutel2 = info.Sleutel2,
+            BronId = info.BronId,
+            Titel = info.Titel,
+            Subtitel = subtitel,
+            Meta = meta,
+            Letter = LetterVan(info.Titel),
+            HoesPad = info.Pad,
+            CoverId = info.CoverId
         };
     }
 
-    static string AlbumsVan(string artiest, IReadOnlyList<TrackRij> alles)
+    string TellerVan(int totaal, int zichtbaar)
     {
-        var sleutel = Nl.Vouw(artiest);
-        var aantal = alles.Where(t => Nl.Vouw(t.Artiest) == sleutel).Select(t => Nl.Vouw(t.Album)).Distinct().Count();
-        return Nl.Aantal(aantal, "album", "albums");
+        if (zichtbaar == 0)
+            return "";
+        var (enkel, meer) = _soort switch
+        {
+            GroepSoort.Albums => ("album", "albums"),
+            GroepSoort.Artiesten => ("artiest", "artiesten"),
+            GroepSoort.Genres => ("genre", "genres"),
+            GroepSoort.Mappen => ("map", "mappen"),
+            GroepSoort.Selecties => ("selectie", "selecties"),
+            _ => ("groep", "groepen")
+        };
+        return zichtbaar < totaal
+            ? $"{Nl.Getal(zichtbaar)} van {Nl.Getal(totaal)} {meer}. Verfijn de zoekopdracht."
+            : Nl.Aantal(zichtbaar, enkel, meer);
     }
 
-    List<GroepRij> Groepeer(
-        IReadOnlyList<TrackRij> alles,
-        Func<TrackRij, (string, string)> sleutel,
-        Func<TrackRij, string> titel,
-        Func<TrackRij, string> sub,
-        bool hoes)
-    {
-        return alles
-            .GroupBy(sleutel)
-            .Select(g =>
-            {
-                var eerste = g.First();
-                var duur = g.Sum(t => (long)t.DuurMs);
-                return new GroepRij
-                {
-                    Sleutel = g.Key.Item1 + "|" + g.Key.Item2,
-                    Titel = titel(eerste),
-                    Subtitel = sub(eerste),
-                    Meta = Nl.Aantal(g.Count(), "nummer", "nummers") + " · " + Nl.Duur((int)Math.Min(int.MaxValue, duur)),
-                    Letter = LetterVan(titel(eerste)),
-                    HoesPad = hoes ? g.FirstOrDefault(t => t.Beschikbaar)?.Pad : null,
-                    CoverId = hoes ? g.Select(t => t.CoverId).FirstOrDefault(id => id > 0) : 0,
-                    Ids = g.Select(t => t.Id).ToArray()
-                };
-            })
-            .OrderBy(g => g.Titel, Nl.Vergelijk)
-            .ThenBy(g => g.Subtitel, Nl.Vergelijk)
-            .ToList();
-    }
-
-    List<GroepRij> Duplicaten(IReadOnlyList<TrackRij> alles)
-    {
-        return DuplicateFinder.Find(alles, t => t.Artiest, t => t.Titel)
-            .Select(g => new GroepRij
-            {
-                Sleutel = Nl.Vouw(g.Artiest) + "|" + Nl.Vouw(g.Titel),
-                Titel = g.Titel,
-                Subtitel = g.Artiest,
-                Meta = Nl.Aantal(g.Items.Count, "exemplaar", "exemplaren"),
-                Letter = LetterVan(g.Titel),
-                HoesPad = g.Items.FirstOrDefault(t => t.Beschikbaar)?.Pad,
-                CoverId = g.Items.Select(t => t.CoverId).FirstOrDefault(id => id > 0),
-                Ids = g.Items.Select(t => t.Id).ToArray()
-            })
-            .ToList();
-    }
-
-    static string PadNaam(string pad)
-    {
-        var naam = Path.GetFileName(pad.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        return string.IsNullOrEmpty(naam) ? pad : naam;
-    }
+    static bool Zelfde(GroepRij groep, GroepRij? vorige) =>
+        vorige is not null
+        && groep.Soort == vorige.Soort
+        && groep.Sleutel == vorige.Sleutel
+        && groep.Sleutel2 == vorige.Sleutel2
+        && groep.BronId == vorige.BronId;
 
     static string LetterVan(string tekst)
     {
