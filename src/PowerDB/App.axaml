@@ -143,8 +143,19 @@
             <Setter Property="Foreground" Value="{DynamicResource MenuActiefInktBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
+        <Style Selector="Button.nav.actief /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MenuActiefBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MenuActiefInktBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
         <Style Selector="Button.nav.actief:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource MenuActiefBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MenuActiefInktBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Button.nav.actief:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MenuActiefBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MenuActiefInktBrush}"/>
             <Setter Property="CornerRadius" Value="8"/>
         </Style>
         <Style Selector="Button.start">
