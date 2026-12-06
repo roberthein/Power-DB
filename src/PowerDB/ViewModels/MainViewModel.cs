@@ -401,7 +401,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
                 break;
             default:
                 ImportKop = "Opslaan in de database";
-                ImportDetail = $"{p.Bron}: {Nl.Getal(p.Klaar)} van {Nl.Getal(p.Totaal)} records";
+                ImportDetail = $"{p.Bron}: {Nl.Getal(p.Klaar)} van {Nl.Getal(p.Totaal)} nummers";
                 ImportOnbepaald = false;
                 ImportMaximum = Math.Max(p.Totaal, 1);
                 ImportWaarde = p.Klaar;
