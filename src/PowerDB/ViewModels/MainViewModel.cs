@@ -1,0 +1,448 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PowerDB.Core;
+using PowerDB.Services;
+
+namespace PowerDB.ViewModels;
+
+public enum Scherm
+{
+    Nummers,
+    Albums,
+    Artiesten,
+    Genres,
+    Mappen,
+    Afspeellijsten,
+    Duplicaten,
+    Instellingen
+}
+
+public partial class MainViewModel : ObservableObject, ITrackActies
+{
+    readonly LibraryDatabase _db;
+    readonly LibraryScanner _scanner;
+    readonly LibVlcAfspeler _engine;
+    readonly CancellationTokenSource _leven = new();
+    readonly DispatcherTimer _zoekTimer;
+    readonly DispatcherTimer _beschikbaarTimer;
+    readonly Dictionary<long, bool?> _laatste = [];
+    CancellationTokenSource? _scan;
+    string _zoekConcept = "";
+    int _herlaad;
+    bool _bezigBeschikbaar;
+
+    public MainViewModel()
+    {
+        _db = new LibraryDatabase(AppPaden.DatabasePad());
+        Voorkeuren = Voorkeuren.Laad(_db);
+        Uiterlijk = new UiterlijkDienst();
+        Uiterlijk.PasTekst(Voorkeuren.TekstProcent);
+        Uiterlijk.PasThema(Voorkeuren.Thema);
+        Staat = new BibliotheekStaat(_db);
+        _engine = new LibVlcAfspeler();
+        Speler = new SpelerViewModel(_engine, Staat, _db, Voorkeuren, Bewaar);
+        Nummers = new NummersViewModel(Staat, this, this);
+        Albums = new GroepPaginaViewModel(GroepSoort.Albums, Staat, this);
+        Artiesten = new GroepPaginaViewModel(GroepSoort.Artiesten, Staat, this);
+        Genres = new GroepPaginaViewModel(GroepSoort.Genres, Staat, this);
+        Mappen = new GroepPaginaViewModel(GroepSoort.Mappen, Staat, this);
+        Duplicaten = new GroepPaginaViewModel(GroepSoort.Duplicaten, Staat, this);
+        Afspeellijsten = new AfspeellijstenViewModel(_db, Staat, this);
+        Instellingen = new InstellingenViewModel(
+            _db, Uiterlijk, Voorkeuren, this, Bewaar, Inlezen, VerwijderOntbrekend, () => _ = HerlaadAsync());
+        _scanner = new LibraryScanner(_db);
+        _zoekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+        _zoekTimer.Tick += (_, _) =>
+        {
+            _zoekTimer.Stop();
+            PasZoek();
+        };
+        _beschikbaarTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _beschikbaarTimer.Tick += async (_, _) => await ControleerBronnen();
+        _beschikbaarTimer.Start();
+        _ = HerlaadAsync();
+    }
+
+    public Voorkeuren Voorkeuren { get; }
+    public UiterlijkDienst Uiterlijk { get; }
+    public BibliotheekStaat Staat { get; }
+    public SpelerViewModel Speler { get; }
+    public NummersViewModel Nummers { get; }
+    public GroepPaginaViewModel Albums { get; }
+    public GroepPaginaViewModel Artiesten { get; }
+    public GroepPaginaViewModel Genres { get; }
+    public GroepPaginaViewModel Mappen { get; }
+    public GroepPaginaViewModel Duplicaten { get; }
+    public AfspeellijstenViewModel Afspeellijsten { get; }
+    public InstellingenViewModel Instellingen { get; }
+
+    [ObservableProperty] public partial bool ToonStart { get; set; } = true;
+    [ObservableProperty] public partial bool Geladen { get; set; }
+    [ObservableProperty] public partial bool Bezig { get; set; }
+    [ObservableProperty] public partial Scherm Scherm { get; set; } = Scherm.Nummers;
+    [ObservableProperty] public partial string Zoek { get; set; } = "";
+    [ObservableProperty] public partial string PadTekst { get; set; } = "";
+    [ObservableProperty] public partial string PadMelding { get; set; } = "";
+    [ObservableProperty] public partial string Voortgang { get; set; } = "";
+    [ObservableProperty] public partial string ScanMelding { get; set; } = "";
+    [ObservableProperty] public partial string Teller { get; set; } = "";
+
+    public bool HeeftPadMelding => PadMelding.Length > 0;
+    public bool HeeftScanMelding => ScanMelding.Length > 0;
+    public bool HeeftTeller => Teller.Length > 0;
+    public bool IsNummers => Scherm == Scherm.Nummers;
+    public bool IsAlbums => Scherm == Scherm.Albums;
+    public bool IsArtiesten => Scherm == Scherm.Artiesten;
+    public bool IsGenres => Scherm == Scherm.Genres;
+    public bool IsMappen => Scherm == Scherm.Mappen;
+    public bool IsAfspeellijsten => Scherm == Scherm.Afspeellijsten;
+    public bool IsDuplicaten => Scherm == Scherm.Duplicaten;
+    public bool IsInstellingen => Scherm == Scherm.Instellingen;
+
+    public string Kop => Scherm switch
+    {
+        Scherm.Nummers => "Nummers",
+        Scherm.Albums => "Albums",
+        Scherm.Artiesten => "Artiesten",
+        Scherm.Genres => "Genres",
+        Scherm.Mappen => "Mappen",
+        Scherm.Afspeellijsten => "Afspeellijsten",
+        Scherm.Duplicaten => "Duplicaten",
+        _ => "Instellingen"
+    };
+
+    partial void OnPadMeldingChanged(string value) => OnPropertyChanged(nameof(HeeftPadMelding));
+    partial void OnScanMeldingChanged(string value) => OnPropertyChanged(nameof(HeeftScanMelding));
+    partial void OnTellerChanged(string value) => OnPropertyChanged(nameof(HeeftTeller));
+
+    partial void OnSchermChanged(Scherm value)
+    {
+        OnPropertyChanged(nameof(IsNummers));
+        OnPropertyChanged(nameof(IsAlbums));
+        OnPropertyChanged(nameof(IsArtiesten));
+        OnPropertyChanged(nameof(IsGenres));
+        OnPropertyChanged(nameof(IsMappen));
+        OnPropertyChanged(nameof(IsAfspeellijsten));
+        OnPropertyChanged(nameof(IsDuplicaten));
+        OnPropertyChanged(nameof(IsInstellingen));
+        OnPropertyChanged(nameof(Kop));
+        WerkTeller();
+    }
+
+    partial void OnZoekChanged(string value)
+    {
+        _zoekConcept = value;
+        _zoekTimer.Stop();
+        _zoekTimer.Start();
+    }
+
+    [RelayCommand]
+    void OpenBibliotheek() => ToonStart = false;
+
+    [RelayCommand]
+    void GaNaar(string naam)
+    {
+        if (Enum.TryParse<Scherm>(naam, out var scherm))
+            Scherm = scherm;
+    }
+
+    [RelayCommand]
+    Task PadToevoegen() => VoegPaden([PadTekst]);
+
+    [RelayCommand]
+    async Task Bladeren()
+    {
+        var venster = Venster();
+        if (venster is null)
+            return;
+        var mappen = await venster.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Kies een map met muziek",
+            AllowMultiple = true
+        });
+        var paden = mappen
+            .Select(map => map.TryGetLocalPath())
+            .Where(pad => !string.IsNullOrWhiteSpace(pad))
+            .Cast<string>()
+            .ToList();
+        if (mappen.Count > 0 && paden.Count == 0)
+        {
+            PadMelding = "Deze locatie heeft geen lokaal pad. Plak een pad, bijvoorbeeld \\\\nas\\muziek.";
+            return;
+        }
+
+        if (paden.Count > 0)
+            await VoegPaden(paden);
+    }
+
+    [RelayCommand]
+    void StopInlezen() => _scan?.Cancel();
+
+    public async Task VoegPaden(IReadOnlyList<string> invoer)
+    {
+        var bestaand = _db.Bronnen().Select(b => b.Path).ToList();
+        var nieuw = new List<long>();
+        string? fout = null;
+        foreach (var regel in invoer)
+        {
+            if (string.IsNullOrWhiteSpace(regel))
+                continue;
+            bool? isBestand = File.Exists(regel) ? true : Directory.Exists(regel) ? false : null;
+            var uitkomst = Bronnen.ValideerNieuw(regel, bestaand, isBestand);
+            if (!uitkomst.Ok)
+            {
+                fout ??= uitkomst.Fout;
+                continue;
+            }
+
+            try
+            {
+                var id = _db.VoegBron(uitkomst.Pad, uitkomst.Label);
+                bestaand.Add(uitkomst.Pad);
+                nieuw.Add(id);
+            }
+            catch (InvalidOperationException ex)
+            {
+                fout ??= ex.Message;
+            }
+        }
+
+        PadMelding = fout ?? "";
+        if (nieuw.Count == 0)
+            return;
+        PadTekst = "";
+        ToonStart = false;
+        Scherm = Scherm.Nummers;
+        await InlezenLijst(nieuw);
+    }
+
+    public void Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start)
+    {
+        ToonStart = false;
+        _ = Speler.Afspelen(zichtbaar, start);
+    }
+
+    public void NaarWachtrij(IReadOnlyList<TrackRij> gekozen) => Speler.NaarWachtrij(gekozen);
+
+    public void AlsVolgende(IReadOnlyList<TrackRij> gekozen) => Speler.AlsVolgende(gekozen);
+
+    public void Beoordeling(IReadOnlyList<TrackRij> gekozen, int sterren)
+    {
+        foreach (var rij in gekozen)
+            rij.Beoordeling = Math.Clamp(sterren, 0, 5);
+    }
+
+    public IReadOnlyList<(long Id, string Naam)> LijstNamen() =>
+        _db.Afspeellijsten().Select(p => (p.Id, p.Name)).ToList();
+
+    public void NaarAfspeellijst(long id, IReadOnlyList<TrackRij> gekozen)
+    {
+        _db.VoegAanAfspeellijst(id, gekozen.Select(r => r.Id).ToList());
+        Afspeellijsten.Ververs();
+    }
+
+    public void NieuweAfspeellijst(IReadOnlyList<TrackRij> gekozen) =>
+        Afspeellijsten.MaakMet(gekozen.Select(r => r.Id).ToList());
+
+    public void Sluit()
+    {
+        _beschikbaarTimer.Stop();
+        _zoekTimer.Stop();
+        _scan?.Cancel();
+        _leven.Cancel();
+        Speler.Sluit();
+        if (Venster() is { WindowState: WindowState.Normal } venster)
+        {
+            Voorkeuren.VensterBreedte = venster.Width;
+            Voorkeuren.VensterHoogte = venster.Height;
+        }
+
+        try
+        {
+            Voorkeuren.SlaOp(_db);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Voorkeuren opslaan mislukt: " + ex.Message);
+        }
+
+        _engine.Dispose();
+        _db.Dispose();
+    }
+
+    Task Inlezen(long? bronId) =>
+        bronId is long id ? InlezenLijst([id]) : InlezenLijst(_db.Bronnen().Select(b => b.Id).ToList());
+
+    async Task InlezenLijst(IReadOnlyList<long> ids)
+    {
+        if (Bezig || ids.Count == 0)
+            return;
+        Bezig = true;
+        ScanMelding = "";
+        _scan = CancellationTokenSource.CreateLinkedTokenSource(_leven.Token);
+        var problemen = 0;
+        var meldingen = new List<string>();
+        try
+        {
+            foreach (var id in ids)
+            {
+                if (_scan.IsCancellationRequested)
+                    break;
+                var voortgang = new Progress<ScanProgress>(p =>
+                {
+                    Voortgang = p.TeLezen <= 0
+                        ? $"{p.Bron}: zoeken…"
+                        : $"{p.Bron}: {Nl.Getal(p.Verwerkt)} van {Nl.Getal(p.TeLezen)}";
+                });
+                var resultaat = await _scanner.ScanAsync(id, voortgang, _scan.Token);
+                problemen += resultaat.Problemen;
+                if (resultaat.Afgebroken)
+                {
+                    meldingen.Add(resultaat.Melding ?? "Inlezen gestopt.");
+                    break;
+                }
+
+                if (resultaat.NietBereikbaar && !string.IsNullOrWhiteSpace(resultaat.Melding))
+                    meldingen.Add(resultaat.Melding);
+            }
+
+            if (meldingen.Count == 0 && problemen > 0)
+                meldingen.Add(Nl.Aantal(problemen, "bestand kon niet worden gelezen.", "bestanden konden niet worden gelezen."));
+            ScanMelding = string.Join(" ", meldingen);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ScanMelding = "Inlezen mislukt. " + ex.Message;
+        }
+        finally
+        {
+            Bezig = false;
+            Voortgang = "";
+            HoesCache.Leeg();
+            await HerlaadAsync();
+            Speler.WerkHoesBij();
+        }
+    }
+
+    Task VerwijderOntbrekend()
+    {
+        _db.VerwijderOntbrekend();
+        return HerlaadAsync();
+    }
+
+    async Task HerlaadAsync()
+    {
+        var generatie = Interlocked.Increment(ref _herlaad);
+        var tracks = await Task.Run(() => _db.AlleTracks());
+        if (generatie != _herlaad)
+            return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (generatie != _herlaad)
+                return;
+            Staat.Vervang(tracks);
+            PasZoek();
+            Afspeellijsten.Ververs();
+            Instellingen.Ververs();
+            ZaaiBeschikbaarheid();
+            Geladen = true;
+            Speler.WerkHoesBij();
+        });
+    }
+
+    void PasZoek()
+    {
+        Nummers.ZetZoek(_zoekConcept);
+        Albums.ZetZoek(_zoekConcept);
+        Artiesten.ZetZoek(_zoekConcept);
+        Genres.ZetZoek(_zoekConcept);
+        Mappen.ZetZoek(_zoekConcept);
+        Duplicaten.ZetZoek(_zoekConcept);
+        WerkTeller();
+    }
+
+    void WerkTeller()
+    {
+        Teller = Scherm switch
+        {
+            Scherm.Nummers => Nummers.Teller,
+            Scherm.Albums => Albums.Teller,
+            Scherm.Artiesten => Artiesten.Teller,
+            Scherm.Genres => Genres.Teller,
+            Scherm.Mappen => Mappen.Teller,
+            Scherm.Afspeellijsten => Afspeellijsten.Teller,
+            Scherm.Duplicaten => Duplicaten.Teller,
+            _ => ""
+        };
+    }
+
+    async Task ControleerBronnen()
+    {
+        if (_bezigBeschikbaar || Bezig || !Geladen)
+            return;
+        _bezigBeschikbaar = true;
+        try
+        {
+            var bronnen = _db.Bronnen();
+            var perBron = new Dictionary<long, bool?>();
+            var opnieuw = new List<long>();
+            foreach (var bron in bronnen)
+            {
+                var nu = await Task.Run(() => Paden.MapAanwezig(bron.Path, 2500));
+                if (nu is not bool bekend)
+                    continue;
+                perBron[bron.Id] = bekend;
+                _db.ZetBeschikbaar(bron.Id, bekend);
+                if (_laatste.TryGetValue(bron.Id, out var vorige) && vorige == false && bekend)
+                    opnieuw.Add(bron.Id);
+                _laatste[bron.Id] = bekend;
+            }
+
+            var veranderd = Staat.WerkBeschikbaarheidBij(perBron);
+            if (veranderd)
+            {
+                HoesCache.Leeg();
+                Speler.WerkHoesBij();
+                PasZoek();
+                Afspeellijsten.Ververs();
+                Instellingen.Ververs();
+            }
+
+            foreach (var id in opnieuw)
+            {
+                if (!Bezig)
+                    await InlezenLijst([id]);
+            }
+        }
+        finally
+        {
+            _bezigBeschikbaar = false;
+        }
+    }
+
+    void ZaaiBeschikbaarheid()
+    {
+        foreach (var bron in _db.Bronnen())
+            _laatste[bron.Id] = bron.Available;
+    }
+
+    void Bewaar()
+    {
+        try
+        {
+            Voorkeuren.SlaOp(_db);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Voorkeuren opslaan mislukt: " + ex.Message);
+        }
+    }
+
+    static Window? Venster() =>
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+}

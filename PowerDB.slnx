@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/PowerDB.Core/PowerDB.Core.csproj" />
+  <Project Path="src/PowerDB/PowerDB.csproj" />
+  <Project Path="tests/PowerDB.Tests/PowerDB.Tests.csproj" />
+</Solution>

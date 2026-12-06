@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PowerDB.Controls.HoesBeeld"
+             x:Name="Wortel">
+    <Border x:Name="Kader" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource ZijdeBrush}">
+        <Grid>
+            <TextBlock x:Name="LetterBlok"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource ZachtBrush}"/>
+            <Image x:Name="Plaat" Stretch="UniformToFill" IsVisible="False"/>
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,126 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PowerDB.App"
+             RequestedThemeVariant="Default">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PapierBrush" Color="#F4F1EA"/>
+                    <SolidColorBrush x:Key="ZijdeBrush" Color="#E7E2D8"/>
+                    <SolidColorBrush x:Key="InktBrush" Color="#1C1917"/>
+                    <SolidColorBrush x:Key="ZachtBrush" Color="#A8A29E"/>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#1F6F58"/>
+                    <SolidColorBrush x:Key="AccentZachtBrush" Color="#D7EBE4"/>
+                    <SolidColorBrush x:Key="LijnBrush" Color="#DDD6C8"/>
+                    <SolidColorBrush x:Key="SterBrush" Color="#C8891E"/>
+                    <SolidColorBrush x:Key="SterLeegBrush" Color="#D6D0C6"/>
+                    <SolidColorBrush x:Key="MeldingBrush" Color="#9A3412"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PapierBrush" Color="#12110F"/>
+                    <SolidColorBrush x:Key="ZijdeBrush" Color="#1E1C19"/>
+                    <SolidColorBrush x:Key="InktBrush" Color="#F5F2EC"/>
+                    <SolidColorBrush x:Key="ZachtBrush" Color="#8A847C"/>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#8FD0B8"/>
+                    <SolidColorBrush x:Key="AccentZachtBrush" Color="#1C3330"/>
+                    <SolidColorBrush x:Key="LijnBrush" Color="#3A342C"/>
+                    <SolidColorBrush x:Key="SterBrush" Color="#E7B54A"/>
+                    <SolidColorBrush x:Key="SterLeegBrush" Color="#3F3A34"/>
+                    <SolidColorBrush x:Key="MeldingBrush" Color="#F0B429"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Fluent2Theme />
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+        <Style Selector="Button.nav">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource InktBrush}"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Button.nav:pointerover:not(.actief) /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ZijdeBrush}"/>
+        </Style>
+        <Style Selector="Button.nav.actief">
+            <Setter Property="Background" Value="{DynamicResource AccentZachtBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.nav.actief:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentZachtBrush}"/>
+        </Style>
+        <Style Selector="Button.start">
+            <Setter Property="Background" Value="#1F6F58"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="18,10"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Button.start:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#185A48"/>
+        </Style>
+        <Style Selector="Button.icoon">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="18"/>
+        </Style>
+        <Style Selector="Button.icoon:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ZijdeBrush}"/>
+        </Style>
+        <Style Selector="Button.icoon.aan">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Button.tekst">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource InktBrush}"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Button.tekst:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ZijdeBrush}"/>
+        </Style>
+        <Style Selector="Button.tekst.aan">
+            <Setter Property="Background" Value="{DynamicResource AccentZachtBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.gevaar">
+            <Setter Property="Background" Value="#9F3A2F"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="DataGrid">
+            <Setter Property="Background" Value="{DynamicResource PapierBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InktBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LijnBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="RowBackground" Value="{DynamicResource PapierBrush}"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource LijnBrush}"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="RowHeight" Value="40"/>
+            <Setter Property="CanUserReorderColumns" Value="False"/>
+            <Setter Property="CanUserResizeColumns" Value="True"/>
+        </Style>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource ZijdeBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InktBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+    </Application.Styles>
+</Application>

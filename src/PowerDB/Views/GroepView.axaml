@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PowerDB.ViewModels"
+             xmlns:controls="using:PowerDB.Controls"
+             x:Class="PowerDB.Views.GroepView"
+             x:DataType="vm:GroepPaginaViewModel">
+    <Grid ColumnDefinitions="300,*">
+        <Grid Grid.Column="0" RowDefinitions="Auto,*">
+            <TextBlock Text="{Binding Uitleg}"
+                       TextWrapping="Wrap"
+                       Margin="16,4,16,8"
+                       Foreground="{DynamicResource ZachtBrush}"
+                       IsVisible="{Binding HeeftUitleg}"/>
+            <ListBox x:Name="Lijst"
+                     Grid.Row="1"
+                     ItemsSource="{Binding Groepen}"
+                     SelectedItem="{Binding Geselecteerd}"
+                     DoubleTapped="OpDubbel">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GroepRij">
+                        <Grid ColumnDefinitions="44,*" Margin="2,4">
+                            <controls:HoesBeeld Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="40" Height="40"/>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Subtitel}" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HeeftSubtitel}"/>
+                                <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource ZachtBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Grid.Row="1"
+                       Text="{Binding LeegTekst}"
+                       IsVisible="{Binding Leeg}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="16"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource ZachtBrush}"/>
+        </Grid>
+        <Border Grid.Column="1" BorderBrush="{DynamicResource LijnBrush}" BorderThickness="1,0,0,0">
+            <controls:TrackTabel/>
+        </Border>
+    </Grid>
+</UserControl>

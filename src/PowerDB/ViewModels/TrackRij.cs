@@ -1,0 +1,184 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PowerDB.Core;
+
+namespace PowerDB.ViewModels;
+
+public partial class TrackRij : ObservableObject
+{
+    bool _stil = true;
+    string? _blob;
+
+    public TrackRij(Track track)
+    {
+        Id = track.Id;
+        BronId = track.SourceId;
+        Pad = track.FilePath;
+        Map = track.FolderPath;
+        Bestandsnaam = track.FileName;
+        Titel = track.Title;
+        Artiest = track.Artist;
+        AlbumArtiest = track.AlbumArtist;
+        Album = track.Album;
+        Genre = track.Genre;
+        Jaar = track.Year;
+        DuurMs = track.DurationMs;
+        Formaat = track.Format;
+        Beoordeling = track.Rating;
+        Afspeelbeurten = track.PlayCount;
+        LaatstAfgespeeld = track.LastPlayedUtc;
+        BronOnline = track.SourceAvailable;
+        Ontbreekt = track.Missing;
+        Nummer = track.TrackNumber;
+        Schijf = track.DiscNumber;
+        Composer = track.Composer;
+        Grootte = track.FileSize;
+        Bitrate = track.Bitrate;
+        SampleRate = track.SampleRate;
+        Kanalen = track.Channels;
+        BronLabel = track.SourceLabel;
+        _stil = false;
+    }
+
+    public long Id { get; }
+    public long BronId { get; }
+    public string Pad { get; }
+    public string Map { get; }
+    public string Bestandsnaam { get; }
+    public string Titel { get; }
+    public string Artiest { get; }
+    public string AlbumArtiest { get; }
+    public string Album { get; }
+    public string Genre { get; }
+    public int? Jaar { get; }
+    public int DuurMs { get; }
+    public string Formaat { get; }
+    public int? Nummer { get; }
+    public int? Schijf { get; }
+    public string Composer { get; }
+    public long Grootte { get; }
+    public int? Bitrate { get; }
+    public int? SampleRate { get; }
+    public int? Kanalen { get; }
+    public string BronLabel { get; }
+    public bool? BronOnline { get; private set; }
+    public bool Ontbreekt { get; private set; }
+
+    [ObservableProperty] public partial int Beoordeling { get; set; }
+    [ObservableProperty] public partial int Afspeelbeurten { get; set; }
+    [ObservableProperty] public partial DateTime? LaatstAfgespeeld { get; set; }
+
+    public event Action<TrackRij>? Gewijzigd;
+
+    public bool Beschikbaar => BronOnline == true && !Ontbreekt;
+
+    public string StatusTekst => Ontbreekt
+        ? "Niet beschikbaar"
+        : BronOnline == false
+            ? "Schijf niet aangesloten"
+            : BronOnline is null
+                ? "Controleren…"
+                : "Beschikbaar";
+
+    public string NummerTekst
+    {
+        get
+        {
+            if (Schijf is > 0 && Nummer is > 0)
+                return $"{Schijf}.{Nummer}";
+            return Nummer is > 0 ? Nummer.Value.ToString(Nl.Cultuur) : "";
+        }
+    }
+
+    public string DuurTekst => Nl.Duur(DuurMs);
+    public string JaarTekst => Jaar is > 0 ? Jaar.Value.ToString(Nl.Cultuur) : "";
+    public string LaatstTekst => Nl.Datum(LaatstAfgespeeld);
+    public string GenreTekst => string.IsNullOrWhiteSpace(Genre) ? "" : Genre;
+
+    public string Techniek
+    {
+        get
+        {
+            var delen = new List<string>();
+            if (Formaat.Length > 0)
+                delen.Add(Formaat);
+            if (Bitrate is > 0)
+                delen.Add($"{Bitrate} kbps");
+            var hertz = Nl.Hertz(SampleRate);
+            if (hertz.Length > 0)
+                delen.Add(hertz);
+            if (Kanalen == 1)
+                delen.Add("mono");
+            else if (Kanalen == 2)
+                delen.Add("stereo");
+            else if (Kanalen is > 2)
+                delen.Add($"{Kanalen} kanalen");
+            return string.Join(" · ", delen);
+        }
+    }
+
+    public bool PastBij(string zoek)
+    {
+        _blob ??= Nl.Vouw(string.Join('\n', Titel, Artiest, AlbumArtiest, Album, Genre, Bestandsnaam, Pad, Formaat, Composer, BronLabel));
+        return Zoeker.Past(zoek, _blob);
+    }
+
+    partial void OnBeoordelingChanged(int value)
+    {
+        if (!_stil)
+            Gewijzigd?.Invoke(this);
+    }
+
+    partial void OnLaatstAfgespeeldChanged(DateTime? value) => OnPropertyChanged(nameof(LaatstTekst));
+
+    public void ZetBron(bool? online)
+    {
+        if (BronOnline == online)
+            return;
+        BronOnline = online;
+        MeldStatus();
+    }
+
+    public void ZetOntbreekt(bool ontbreekt)
+    {
+        if (Ontbreekt == ontbreekt)
+            return;
+        Ontbreekt = ontbreekt;
+        MeldStatus();
+    }
+
+    public void NoteerAfspeel(int count, DateTime wanneer)
+    {
+        _stil = true;
+        Afspeelbeurten = count;
+        LaatstAfgespeeld = wanneer;
+        _stil = false;
+    }
+
+    void MeldStatus()
+    {
+        OnPropertyChanged(nameof(Beschikbaar));
+        OnPropertyChanged(nameof(StatusTekst));
+    }
+}
+
+public interface ITrackActies
+{
+    void Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start);
+    void NaarWachtrij(IReadOnlyList<TrackRij> gekozen);
+    void AlsVolgende(IReadOnlyList<TrackRij> gekozen);
+    void Beoordeling(IReadOnlyList<TrackRij> gekozen, int sterren);
+    IReadOnlyList<(long Id, string Naam)> LijstNamen();
+    void NaarAfspeellijst(long id, IReadOnlyList<TrackRij> gekozen);
+    void NieuweAfspeellijst(IReadOnlyList<TrackRij> gekozen);
+}
+
+public interface ITrackScherm
+{
+    ITrackActies Acties { get; }
+    bool KanSorteren { get; }
+    TrackRij? GekozenRij { get; set; }
+    ObservableCollection<TrackRij> Rijen { get; set; }
+    long SelecteerId { get; set; }
+    void Sorteer(string kolom);
+}

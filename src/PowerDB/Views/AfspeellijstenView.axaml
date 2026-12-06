@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PowerDB.ViewModels"
+             xmlns:controls="using:PowerDB.Controls"
+             x:Class="PowerDB.Views.AfspeellijstenView"
+             x:DataType="vm:AfspeellijstenViewModel">
+    <Grid ColumnDefinitions="260,*">
+        <Grid Margin="8,0,8,8" RowDefinitions="*,Auto">
+            <Grid>
+                <ListBox ItemsSource="{Binding Lijsten}" SelectedItem="{Binding Geselecteerd}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LijstRij">
+                            <StackPanel Margin="4,6" Spacing="2">
+                                <TextBlock Text="{Binding Naam}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource ZachtBrush}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="Nog geen afspeellijst. Maak er een, of kies nummers en gebruik het menu."
+                           TextWrapping="Wrap"
+                           Margin="8"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding Leeg}"
+                           Foreground="{DynamicResource ZachtBrush}"/>
+            </Grid>
+            <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="4,8,4,0">
+                <Button Classes="start" Content="Nieuw" Margin="0,0,8,8" Command="{Binding NieuwCommand}"/>
+                <Button Classes="tekst" Content="Hernoem" Margin="0,0,8,8" Command="{Binding HernoemCommand}"/>
+                <Button Classes="tekst" Content="Weg" Margin="0,0,8,8" Command="{Binding VerwijderCommand}"/>
+            </WrapPanel>
+        </Grid>
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,12,8">
+                <Button Classes="start" Content="Afspelen" Command="{Binding SpeelCommand}"/>
+                <Button Classes="tekst" Content="Omhoog" Command="{Binding OmhoogCommand}"/>
+                <Button Classes="tekst" Content="Omlaag" Command="{Binding OmlaagCommand}"/>
+                <Button Classes="tekst" Content="Haal weg" Command="{Binding HaalWegCommand}"/>
+            </StackPanel>
+            <Border Grid.Row="1" BorderBrush="{DynamicResource LijnBrush}" BorderThickness="1,0,0,0">
+                <controls:TrackTabel SelecteerId="{Binding SelecteerId}"/>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

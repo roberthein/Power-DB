@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\icoon.ico</ApplicationIcon>
+    <AssemblyName>PowerDB</AssemblyName>
+    <RootNamespace>PowerDB</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Power DB</Product>
+    <Company>Henk Hooijmans</Company>
+    <Description>Power DB — door Henk Hooijmans</Description>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <ProjectReference Include="..\PowerDB.Core\PowerDB.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <Choose>
+    <When Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+      <ItemGroup>
+        <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+      </ItemGroup>
+    </When>
+    <When Condition="$(RuntimeIdentifier.StartsWith('osx')) Or ($([MSBuild]::IsOSPlatform('OSX')) And '$(RuntimeIdentifier)' == '')">
+      <ItemGroup>
+        <PackageReference Include="VideoLAN.LibVLC.Mac" Version="3.1.3.2" />
+      </ItemGroup>
+    </When>
+  </Choose>
+
+</Project>

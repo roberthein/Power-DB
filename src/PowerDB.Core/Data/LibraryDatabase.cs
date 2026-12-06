@@ -1,0 +1,794 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+
+namespace PowerDB.Core;
+
+public sealed class LibraryDatabase : IDisposable
+{
+    readonly SqliteConnection _conn;
+    readonly object _poort = new();
+
+    public string Pad { get; }
+
+    public LibraryDatabase(string pad)
+    {
+        Pad = pad;
+        var map = Path.GetDirectoryName(pad);
+        if (!string.IsNullOrEmpty(map))
+            Directory.CreateDirectory(map);
+
+        _conn = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = pad,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Shared
+        }.ToString());
+        _conn.Open();
+        using (var pragma = _conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
+            pragma.ExecuteNonQuery();
+        }
+
+        using (var journal = _conn.CreateCommand())
+        {
+            journal.CommandText = "PRAGMA journal_mode=WAL;";
+            journal.ExecuteScalar();
+        }
+
+        Migreer();
+    }
+
+    public void Dispose() => _conn.Dispose();
+
+    public long VoegBron(string pad, string label)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                INSERT INTO sources(path, label, added_utc)
+                VALUES ($pad, $label, $toegevoegd);
+                """);
+            cmd.Parameters.AddWithValue("$pad", pad);
+            cmd.Parameters.AddWithValue("$label", label);
+            cmd.Parameters.AddWithValue("$toegevoegd", Tijd(DateTime.UtcNow));
+            try
+            {
+                cmd.ExecuteNonQuery();
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+            {
+                throw new InvalidOperationException("Deze map staat al in de bibliotheek.");
+            }
+
+            return LaatsteId();
+        }
+    }
+
+    public void VerwijderBron(long id)
+    {
+        lock (_poort)
+        {
+            Transactie(() =>
+            {
+                using (var issues = Opdracht("DELETE FROM scan_issues WHERE source_id = $id"))
+                {
+                    issues.Parameters.AddWithValue("$id", id);
+                    issues.ExecuteNonQuery();
+                }
+
+                using var cmd = Opdracht("DELETE FROM sources WHERE id = $id");
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.ExecuteNonQuery();
+            });
+        }
+    }
+
+    public SourceFolder? Bron(long id) => Bronnen().FirstOrDefault(b => b.Id == id);
+
+    public IReadOnlyList<SourceFolder> Bronnen()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                SELECT id, path, label, added_utc, last_scan_utc, available
+                FROM sources
+                ORDER BY label, path
+                """);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<SourceFolder>();
+            while (lezer.Read())
+                lijst.Add(LeesBron(lezer));
+            return lijst;
+        }
+    }
+
+    public void ZetBeschikbaar(long id, bool beschikbaar)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("UPDATE sources SET available = $ok WHERE id = $id");
+            cmd.Parameters.AddWithValue("$ok", beschikbaar ? 1 : 0);
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void ZetLaatsteScan(long id, DateTime utc)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("UPDATE sources SET last_scan_utc = $t, available = 1 WHERE id = $id");
+            cmd.Parameters.AddWithValue("$t", Tijd(utc));
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public IReadOnlyDictionary<string, Vingerafdruk> Vingerafdrukken(long sourceId)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                SELECT file_path, file_size, modified_utc, read_error
+                FROM tracks
+                WHERE source_id = $id
+                """);
+            cmd.Parameters.AddWithValue("$id", sourceId);
+            using var lezer = cmd.ExecuteReader();
+            var kaart = new Dictionary<string, Vingerafdruk>(StringComparer.OrdinalIgnoreCase);
+            while (lezer.Read())
+            {
+                kaart[lezer.GetString(0)] = new Vingerafdruk(
+                    lezer.GetInt64(1),
+                    lezer.IsDBNull(2) ? "" : lezer.GetString(2),
+                    !lezer.IsDBNull(3) && lezer.GetString(3).Length > 0);
+            }
+
+            return kaart;
+        }
+    }
+
+    public IReadOnlyList<TrackPlek> Plekken(long sourceId)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("SELECT id, file_path, missing FROM tracks WHERE source_id = $id");
+            cmd.Parameters.AddWithValue("$id", sourceId);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<TrackPlek>();
+            while (lezer.Read())
+                lijst.Add(new TrackPlek(lezer.GetInt64(0), lezer.GetString(1), lezer.GetInt64(2) != 0));
+            return lijst;
+        }
+    }
+
+    public void UpsertVeel(long sourceId, IReadOnlyList<TrackDraft> concepten)
+    {
+        if (concepten.Count == 0)
+            return;
+        lock (_poort)
+            Transactie(() =>
+            {
+                foreach (var concept in concepten)
+                    UpsertBinnen(sourceId, concept);
+            });
+    }
+
+    public void ZetOntbreekt(IReadOnlyList<(long Id, bool Missing)> rijen)
+    {
+        if (rijen.Count == 0)
+            return;
+        lock (_poort)
+            Transactie(() =>
+            {
+                using var cmd = Opdracht("UPDATE tracks SET missing = $m WHERE id = $id");
+                var id = cmd.Parameters.Add("$id", SqliteType.Integer);
+                var missing = cmd.Parameters.Add("$m", SqliteType.Integer);
+                foreach (var (rijId, rijMissing) in rijen)
+                {
+                    id.Value = rijId;
+                    missing.Value = rijMissing ? 1 : 0;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+    }
+
+    public int VerwijderOntbrekend()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("DELETE FROM tracks WHERE missing = 1");
+            return cmd.ExecuteNonQuery();
+        }
+    }
+
+    public int AantalOntbrekend()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("SELECT COUNT(*) FROM tracks WHERE missing = 1");
+            return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+    }
+
+    public IReadOnlyList<Track> AlleTracks()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht(TrackSql + " ORDER BY t.id");
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<Track>();
+            while (lezer.Read())
+                lijst.Add(LeesTrack(lezer));
+            return lijst;
+        }
+    }
+
+    public void ZetBeoordeling(long id, int sterren)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("UPDATE tracks SET rating = $r WHERE id = $id");
+            cmd.Parameters.AddWithValue("$r", Math.Clamp(sterren, 0, 5));
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void NoteerAfspeel(long id, DateTime utc)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                UPDATE tracks
+                SET play_count = play_count + 1, last_played_utc = $t
+                WHERE id = $id
+                """);
+            cmd.Parameters.AddWithValue("$t", Tijd(utc));
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public long MaakAfspeellijst(string naam)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                INSERT INTO playlists(name, created_utc) VALUES ($n, $t)
+                """);
+            cmd.Parameters.AddWithValue("$n", naam.Trim());
+            cmd.Parameters.AddWithValue("$t", Tijd(DateTime.UtcNow));
+            cmd.ExecuteNonQuery();
+            return LaatsteId();
+        }
+    }
+
+    public void HernoemAfspeellijst(long id, string naam)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("UPDATE playlists SET name = $n WHERE id = $id");
+            cmd.Parameters.AddWithValue("$n", naam.Trim());
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void VerwijderAfspeellijst(long id)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("DELETE FROM playlists WHERE id = $id");
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public IReadOnlyList<Playlist> Afspeellijsten()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                SELECT p.id, p.name, p.created_utc, COUNT(pt.track_id)
+                FROM playlists p
+                LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+                GROUP BY p.id
+                ORDER BY p.name
+                """);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<Playlist>();
+            while (lezer.Read())
+            {
+                lijst.Add(new Playlist
+                {
+                    Id = lezer.GetInt64(0),
+                    Name = lezer.GetString(1),
+                    CreatedUtc = ParseTijd(lezer.GetString(2)),
+                    Count = lezer.GetInt32(3)
+                });
+            }
+
+            return lijst;
+        }
+    }
+
+    public IReadOnlyList<long> AfspeellijstIds(long playlistId)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                SELECT track_id FROM playlist_tracks
+                WHERE playlist_id = $id
+                ORDER BY position, track_id
+                """);
+            cmd.Parameters.AddWithValue("$id", playlistId);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<long>();
+            while (lezer.Read())
+                lijst.Add(lezer.GetInt64(0));
+            return lijst;
+        }
+    }
+
+    public void VoegAanAfspeellijst(long playlistId, IReadOnlyList<long> trackIds)
+    {
+        if (trackIds.Count == 0)
+            return;
+        lock (_poort)
+            Transactie(() =>
+            {
+                var positie = VolgendePositie(playlistId);
+                using var cmd = Opdracht("""
+                    INSERT OR IGNORE INTO playlist_tracks(playlist_id, track_id, position)
+                    VALUES ($p, $t, $pos)
+                    """);
+                var p = cmd.Parameters.Add("$p", SqliteType.Integer);
+                var t = cmd.Parameters.Add("$t", SqliteType.Integer);
+                var pos = cmd.Parameters.Add("$pos", SqliteType.Integer);
+                p.Value = playlistId;
+                foreach (var id in trackIds)
+                {
+                    t.Value = id;
+                    pos.Value = positie++;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+    }
+
+    public void HaalUitAfspeellijst(long playlistId, IReadOnlyList<long> trackIds)
+    {
+        if (trackIds.Count == 0)
+            return;
+        lock (_poort)
+            Transactie(() =>
+            {
+                using (var cmd = Opdracht("""
+                    DELETE FROM playlist_tracks
+                    WHERE playlist_id = $p AND track_id = $t
+                    """))
+                {
+                    var p = cmd.Parameters.Add("$p", SqliteType.Integer);
+                    var t = cmd.Parameters.Add("$t", SqliteType.Integer);
+                    p.Value = playlistId;
+                    foreach (var id in trackIds)
+                    {
+                        t.Value = id;
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+
+                Hernummer(playlistId);
+            });
+    }
+
+    public void VerplaatsInAfspeellijst(long playlistId, long trackId, int delta)
+    {
+        if (delta == 0)
+            return;
+        lock (_poort)
+            Transactie(() =>
+            {
+                var ids = IdsBinnen(playlistId);
+                var index = ids.IndexOf(trackId);
+                if (index < 0)
+                    return;
+                var nieuw = Math.Clamp(index + delta, 0, ids.Count - 1);
+                if (nieuw == index)
+                    return;
+                ids.RemoveAt(index);
+                ids.Insert(nieuw, trackId);
+                SchrijfPosities(playlistId, ids);
+            });
+    }
+
+    public void VervangProblemen(long sourceId, IReadOnlyList<ScanIssue> problemen)
+    {
+        lock (_poort)
+            Transactie(() =>
+            {
+                using (var weg = Opdracht("DELETE FROM scan_issues WHERE source_id = $id"))
+                {
+                    weg.Parameters.AddWithValue("$id", sourceId);
+                    weg.ExecuteNonQuery();
+                }
+
+                using var cmd = Opdracht("""
+                    INSERT INTO scan_issues(source_id, file_path, message, created_utc)
+                    VALUES ($s, $p, $m, $t)
+                    """);
+                var s = cmd.Parameters.Add("$s", SqliteType.Integer);
+                var p = cmd.Parameters.Add("$p", SqliteType.Text);
+                var m = cmd.Parameters.Add("$m", SqliteType.Text);
+                var t = cmd.Parameters.Add("$t", SqliteType.Text);
+                s.Value = sourceId;
+                foreach (var probleem in problemen)
+                {
+                    p.Value = probleem.FilePath;
+                    m.Value = probleem.Message;
+                    t.Value = Tijd(probleem.CreatedUtc);
+                    cmd.ExecuteNonQuery();
+                }
+            });
+    }
+
+    public IReadOnlyList<ScanIssue> Problemen()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                SELECT source_id, file_path, message, created_utc
+                FROM scan_issues
+                ORDER BY id DESC
+                LIMIT 300
+                """);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<ScanIssue>();
+            while (lezer.Read())
+            {
+                lijst.Add(new ScanIssue(
+                    lezer.IsDBNull(0) ? null : lezer.GetInt64(0),
+                    lezer.GetString(1),
+                    lezer.GetString(2),
+                    ParseTijd(lezer.GetString(3))));
+            }
+
+            return lijst;
+        }
+    }
+
+    public string? LeesInstelling(string sleutel)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("SELECT value FROM settings WHERE key = $k");
+            cmd.Parameters.AddWithValue("$k", sleutel);
+            var waarde = cmd.ExecuteScalar();
+            return waarde is string tekst ? tekst : null;
+        }
+    }
+
+    public void SchrijfInstelling(string sleutel, string waarde)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                INSERT INTO settings(key, value) VALUES ($k, $v)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """);
+            cmd.Parameters.AddWithValue("$k", sleutel);
+            cmd.Parameters.AddWithValue("$v", waarde);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    void UpsertBinnen(long sourceId, TrackDraft concept)
+    {
+        long? bestaand = null;
+        var beoordeling = 0;
+        var afspeelbeurten = 0;
+        string? laatst = null;
+        var toegevoegd = Tijd(DateTime.UtcNow);
+
+        using (var sel = Opdracht("""
+            SELECT id, rating, play_count, last_played_utc, date_added_utc
+            FROM tracks WHERE file_path = $p
+            """))
+        {
+            sel.Parameters.AddWithValue("$p", concept.FilePath);
+            using var lezer = sel.ExecuteReader();
+            if (lezer.Read())
+            {
+                bestaand = lezer.GetInt64(0);
+                beoordeling = lezer.GetInt32(1);
+                afspeelbeurten = lezer.GetInt32(2);
+                laatst = lezer.IsDBNull(3) ? null : lezer.GetString(3);
+                toegevoegd = lezer.GetString(4);
+            }
+        }
+
+        if (bestaand is long id)
+        {
+            using var upd = Opdracht("""
+                UPDATE tracks SET
+                    source_id = $source, folder_path = $map, file_name = $naam,
+                    file_size = $grootte, modified_utc = $gewijzigd, format = $formaat,
+                    duration_ms = $duur, bitrate = $bitrate, sample_rate = $rate, channels = $kanalen,
+                    title = $titel, artist = $artiest, album_artist = $albumartiest, album = $album,
+                    genre = $genre, year = $jaar, track_number = $nummer, disc_number = $schijf,
+                    composer = $componist, comment = $opmerking, read_error = $fout, missing = 0
+                WHERE id = $id
+                """);
+            Vul(upd, sourceId, concept);
+            upd.Parameters.AddWithValue("$id", id);
+            upd.ExecuteNonQuery();
+            return;
+        }
+
+        using var ins = Opdracht("""
+            INSERT INTO tracks(
+                source_id, file_path, folder_path, file_name, file_size, modified_utc, format,
+                duration_ms, bitrate, sample_rate, channels, title, artist, album_artist, album,
+                genre, year, track_number, disc_number, composer, comment, rating, play_count,
+                last_played_utc, date_added_utc, missing, read_error)
+            VALUES (
+                $source, $pad, $map, $naam, $grootte, $gewijzigd, $formaat,
+                $duur, $bitrate, $rate, $kanalen, $titel, $artiest, $albumartiest, $album,
+                $genre, $jaar, $nummer, $schijf, $componist, $opmerking, $beoordeling, $beurten,
+                $laatst, $toegevoegd, 0, $fout)
+            """);
+        Vul(ins, sourceId, concept);
+        ins.Parameters.AddWithValue("$beoordeling", beoordeling);
+        ins.Parameters.AddWithValue("$beurten", afspeelbeurten);
+        ins.Parameters.AddWithValue("$laatst", (object?)laatst ?? DBNull.Value);
+        ins.Parameters.AddWithValue("$toegevoegd", toegevoegd);
+        ins.ExecuteNonQuery();
+    }
+
+    static void Vul(SqliteCommand cmd, long sourceId, TrackDraft concept)
+    {
+        cmd.Parameters.AddWithValue("$source", sourceId);
+        cmd.Parameters.AddWithValue("$pad", concept.FilePath);
+        cmd.Parameters.AddWithValue("$map", concept.FolderPath);
+        cmd.Parameters.AddWithValue("$naam", concept.FileName);
+        cmd.Parameters.AddWithValue("$grootte", concept.FileSize);
+        cmd.Parameters.AddWithValue("$gewijzigd", concept.ModifiedUtc);
+        cmd.Parameters.AddWithValue("$formaat", concept.Format);
+        cmd.Parameters.AddWithValue("$duur", concept.DurationMs);
+        cmd.Parameters.AddWithValue("$bitrate", (object?)concept.Bitrate ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$rate", (object?)concept.SampleRate ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$kanalen", (object?)concept.Channels ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$titel", concept.Title);
+        cmd.Parameters.AddWithValue("$artiest", concept.Artist);
+        cmd.Parameters.AddWithValue("$albumartiest", concept.AlbumArtist);
+        cmd.Parameters.AddWithValue("$album", concept.Album);
+        cmd.Parameters.AddWithValue("$genre", concept.Genre);
+        cmd.Parameters.AddWithValue("$jaar", (object?)concept.Year ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$nummer", (object?)concept.TrackNumber ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$schijf", (object?)concept.DiscNumber ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$componist", concept.Composer);
+        cmd.Parameters.AddWithValue("$opmerking", concept.Comment);
+        cmd.Parameters.AddWithValue("$fout", (object?)concept.ReadError ?? DBNull.Value);
+    }
+
+    const string TrackSql = """
+        SELECT
+            t.id, t.source_id, s.path, s.label, s.available,
+            t.file_path, t.folder_path, t.file_name, t.file_size, t.modified_utc, t.format,
+            t.duration_ms, t.bitrate, t.sample_rate, t.channels,
+            t.title, t.artist, t.album_artist, t.album, t.genre, t.year, t.track_number, t.disc_number,
+            t.composer, t.comment, t.rating, t.play_count, t.last_played_utc, t.date_added_utc,
+            t.missing, t.read_error
+        FROM tracks t
+        JOIN sources s ON s.id = t.source_id
+        """;
+
+    void Migreer()
+    {
+        using var versieCmd = Opdracht("PRAGMA user_version");
+        var versie = Convert.ToInt32(versieCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        if (versie >= 1)
+            return;
+
+        using var cmd = Opdracht("""
+            CREATE TABLE sources (
+                id INTEGER PRIMARY KEY,
+                path TEXT NOT NULL UNIQUE,
+                label TEXT NOT NULL,
+                added_utc TEXT NOT NULL,
+                last_scan_utc TEXT,
+                available INTEGER
+            );
+
+            CREATE TABLE tracks (
+                id INTEGER PRIMARY KEY,
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                file_path TEXT NOT NULL UNIQUE,
+                folder_path TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_size INTEGER NOT NULL,
+                modified_utc TEXT NOT NULL,
+                format TEXT NOT NULL,
+                duration_ms INTEGER NOT NULL,
+                bitrate INTEGER,
+                sample_rate INTEGER,
+                channels INTEGER,
+                title TEXT NOT NULL,
+                artist TEXT NOT NULL,
+                album_artist TEXT NOT NULL,
+                album TEXT NOT NULL,
+                genre TEXT NOT NULL,
+                year INTEGER,
+                track_number INTEGER,
+                disc_number INTEGER,
+                composer TEXT NOT NULL,
+                comment TEXT NOT NULL,
+                rating INTEGER NOT NULL DEFAULT 0,
+                play_count INTEGER NOT NULL DEFAULT 0,
+                last_played_utc TEXT,
+                date_added_utc TEXT NOT NULL,
+                missing INTEGER NOT NULL DEFAULT 0,
+                read_error TEXT
+            );
+
+            CREATE INDEX idx_tracks_source ON tracks(source_id);
+            CREATE INDEX idx_tracks_artist ON tracks(artist);
+            CREATE INDEX idx_tracks_album ON tracks(album);
+            CREATE INDEX idx_tracks_genre ON tracks(genre);
+
+            CREATE TABLE playlists (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE playlist_tracks (
+                playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                PRIMARY KEY (playlist_id, track_id)
+            );
+
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE scan_issues (
+                id INTEGER PRIMARY KEY,
+                source_id INTEGER,
+                file_path TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+
+            PRAGMA user_version = 1;
+            """);
+        cmd.ExecuteNonQuery();
+    }
+
+    int VolgendePositie(long playlistId)
+    {
+        using var cmd = Opdracht("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_tracks WHERE playlist_id = $p");
+        cmd.Parameters.AddWithValue("$p", playlistId);
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    List<long> IdsBinnen(long playlistId)
+    {
+        using var cmd = Opdracht("""
+            SELECT track_id FROM playlist_tracks
+            WHERE playlist_id = $p
+            ORDER BY position, track_id
+            """);
+        cmd.Parameters.AddWithValue("$p", playlistId);
+        using var lezer = cmd.ExecuteReader();
+        var ids = new List<long>();
+        while (lezer.Read())
+            ids.Add(lezer.GetInt64(0));
+        return ids;
+    }
+
+    void Hernummer(long playlistId) => SchrijfPosities(playlistId, IdsBinnen(playlistId));
+
+    void SchrijfPosities(long playlistId, IReadOnlyList<long> ids)
+    {
+        using var cmd = Opdracht("""
+            UPDATE playlist_tracks SET position = $pos
+            WHERE playlist_id = $p AND track_id = $t
+            """);
+        var p = cmd.Parameters.Add("$p", SqliteType.Integer);
+        var t = cmd.Parameters.Add("$t", SqliteType.Integer);
+        var pos = cmd.Parameters.Add("$pos", SqliteType.Integer);
+        p.Value = playlistId;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            t.Value = ids[i];
+            pos.Value = i;
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    void Transactie(Action werk)
+    {
+        using (var begin = Opdracht("BEGIN IMMEDIATE"))
+            begin.ExecuteNonQuery();
+        try
+        {
+            werk();
+            using var commit = Opdracht("COMMIT");
+            commit.ExecuteNonQuery();
+        }
+        catch
+        {
+            using var terug = Opdracht("ROLLBACK");
+            terug.ExecuteNonQuery();
+            throw;
+        }
+    }
+
+    long LaatsteId()
+    {
+        using var cmd = Opdracht("SELECT last_insert_rowid()");
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    SqliteCommand Opdracht(string sql)
+    {
+        var cmd = _conn.CreateCommand();
+        cmd.CommandText = sql;
+        return cmd;
+    }
+
+    static SourceFolder LeesBron(SqliteDataReader lezer) => new()
+    {
+        Id = lezer.GetInt64(0),
+        Path = lezer.GetString(1),
+        Label = lezer.GetString(2),
+        AddedUtc = ParseTijd(lezer.GetString(3)),
+        LastScanUtc = lezer.IsDBNull(4) ? null : ParseTijd(lezer.GetString(4)),
+        Available = lezer.IsDBNull(5) ? null : lezer.GetInt64(5) != 0
+    };
+
+    static Track LeesTrack(SqliteDataReader lezer) => new()
+    {
+        Id = lezer.GetInt64(0),
+        SourceId = lezer.GetInt64(1),
+        SourcePath = lezer.GetString(2),
+        SourceLabel = lezer.GetString(3),
+        SourceAvailable = lezer.IsDBNull(4) ? null : lezer.GetInt64(4) != 0,
+        FilePath = lezer.GetString(5),
+        FolderPath = lezer.GetString(6),
+        FileName = lezer.GetString(7),
+        FileSize = lezer.GetInt64(8),
+        ModifiedUtc = lezer.IsDBNull(9) ? "" : lezer.GetString(9),
+        Format = lezer.GetString(10),
+        DurationMs = lezer.GetInt32(11),
+        Bitrate = lezer.IsDBNull(12) ? null : lezer.GetInt32(12),
+        SampleRate = lezer.IsDBNull(13) ? null : lezer.GetInt32(13),
+        Channels = lezer.IsDBNull(14) ? null : lezer.GetInt32(14),
+        Title = lezer.GetString(15),
+        Artist = lezer.GetString(16),
+        AlbumArtist = lezer.GetString(17),
+        Album = lezer.GetString(18),
+        Genre = lezer.GetString(19),
+        Year = lezer.IsDBNull(20) ? null : lezer.GetInt32(20),
+        TrackNumber = lezer.IsDBNull(21) ? null : lezer.GetInt32(21),
+        DiscNumber = lezer.IsDBNull(22) ? null : lezer.GetInt32(22),
+        Composer = lezer.GetString(23),
+        Comment = lezer.GetString(24),
+        Rating = lezer.GetInt32(25),
+        PlayCount = lezer.GetInt32(26),
+        LastPlayedUtc = lezer.IsDBNull(27) ? null : ParseTijd(lezer.GetString(27)),
+        DateAddedUtc = ParseTijd(lezer.GetString(28)),
+        Missing = lezer.GetInt64(29) != 0,
+        ReadError = lezer.IsDBNull(30) ? null : lezer.GetString(30)
+    };
+
+    static string Tijd(DateTime utc) =>
+        utc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+
+    static DateTime ParseTijd(string tekst) =>
+        DateTime.Parse(tekst, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+}

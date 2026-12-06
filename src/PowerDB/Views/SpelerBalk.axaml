@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PowerDB.ViewModels"
+             xmlns:controls="using:PowerDB.Controls"
+             x:Class="PowerDB.Views.SpelerBalk"
+             x:DataType="vm:SpelerViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.nu">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </UserControl.Styles>
+    <Border Background="{DynamicResource ZijdeBrush}"
+            BorderBrush="{DynamicResource LijnBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="16,10"
+            MaxHeight="132">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <controls:HoesBeeld Width="56" Height="56" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Hoek="8"/>
+                <StackPanel VerticalAlignment="Center" MaxWidth="340" Spacing="2">
+                    <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Subtitel}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" MaxHeight="18"/>
+                    <TextBlock Text="{Binding Melding}" FontSize="12" Foreground="{DynamicResource MeldingBrush}" TextTrimming="CharacterEllipsis" MaxHeight="18" IsVisible="{Binding HeeftMelding}" ToolTip.Tip="{Binding Melding}"/>
+                </StackPanel>
+                <controls:Sterren VerticalAlignment="Center" Waarde="{Binding Beoordeling, Mode=TwoWay}"/>
+            </StackPanel>
+
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button Classes="icoon" Command="{Binding VorigeCommand}" ToolTip.Tip="Vorige">
+                        <Path x:CompileBindings="False" Width="14" Height="14" Stretch="Uniform"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M2,1 H5 V13 H2 Z M14,1 L6,7 L14,13 Z"/>
+                    </Button>
+                    <Button Classes="icoon" Width="42" Height="42" Command="{Binding WisselAfspelenCommand}" ToolTip.Tip="Afspelen of pauzeren">
+                        <Panel>
+                            <Path x:CompileBindings="False" IsVisible="{Binding !Speelt}" Width="16" Height="16" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M2,0 L2,16 L14,8 Z"/>
+                            <Path x:CompileBindings="False" IsVisible="{Binding Speelt}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M1,0 H5 V14 H1 Z M9,0 H13 V14 H9 Z"/>
+                        </Panel>
+                    </Button>
+                    <Button Classes="icoon" Command="{Binding VolgendeCommand}" ToolTip.Tip="Volgende">
+                        <Path x:CompileBindings="False" Width="14" Height="14" Stretch="Uniform"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M0,1 L8,7 L0,13 Z M10,1 H13 V13 H10 Z"/>
+                    </Button>
+                </StackPanel>
+                <Grid Grid.Column="1" ColumnDefinitions="44,*,52" ColumnSpacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding PositieTekst}" VerticalAlignment="Center" Foreground="{DynamicResource ZachtBrush}"/>
+                    <Slider x:Name="Zoeker" Grid.Column="1" Minimum="0" Maximum="{Binding DuurSlider}" Value="{Binding PositieMs, Mode=TwoWay}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding DuurTekst}" VerticalAlignment="Center" Foreground="{DynamicResource ZachtBrush}"/>
+                </Grid>
+            </Grid>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button Classes="tekst" Classes.aan="{Binding Willekeurig}" Content="Willekeurig" Command="{Binding WisselWillekeurigCommand}" ToolTip.Tip="Willekeurige volgorde"/>
+                <Button Classes="tekst" Classes.aan="{Binding Herhaalt}" Content="{Binding HerhaalTeken}" MinWidth="52" Command="{Binding CyclusHerhalenCommand}" ToolTip.Tip="{Binding HerhaalTekst}"/>
+                <Button Classes="icoon" Classes.aan="{Binding Gedempt}" Command="{Binding WisselDempenCommand}" ToolTip.Tip="Geluid dempen">
+                    <Path x:CompileBindings="False" Width="14" Height="14" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M1,5 H4 L8,2 V14 L4,11 H1 Z"/>
+                </Button>
+                <Slider Width="88" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" VerticalAlignment="Center" ToolTip.Tip="Volume"/>
+                <Button Classes="icoon" ToolTip.Tip="Wachtrij">
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedRight">
+                            <DockPanel MinWidth="320" MaxHeight="380">
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                    <TextBlock Text="Wachtrij" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Classes="tekst" Content="Leegmaken" Command="{Binding LeegWachtrijCommand}"/>
+                                </Grid>
+                                <TextBlock Text="De wachtrij is leeg." Foreground="{DynamicResource ZachtBrush}" IsVisible="{Binding WachtrijLeeg}"/>
+                                <ListBox x:Name="WachtrijLijst" ItemsSource="{Binding Wachtrij}" DoubleTapped="OpSpring">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:WachtrijRegel">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                <TextBlock Text="{Binding Regel}" Classes.nu="{Binding IsHuidig}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Duur}" Foreground="{DynamicResource ZachtBrush}" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="2" Classes="icoon" Width="28" Height="28" Content="×" Tag="{Binding Index}" Click="OpHaalWeg" ToolTip.Tip="Uit de wachtrij"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                    <Path x:CompileBindings="False" Width="14" Height="14" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M1,3 H13 V5 H1 Z M1,7 H13 V9 H1 Z M1,11 H13 V13 H1 Z"/>
+                </Button>
+                <Button Classes="icoon" ToolTip.Tip="Toonregeling" IsVisible="{Binding EqBeschikbaar}">
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedRight">
+                            <StackPanel Width="380" Spacing="10">
+                                <TextBlock Text="Toonregeling" FontWeight="SemiBold"/>
+                                <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding GekozenPreset}" HorizontalAlignment="Stretch"/>
+                                <TextBlock Text="Voorversterking" FontSize="12" Foreground="{DynamicResource ZachtBrush}"/>
+                                <Slider Minimum="-20" Maximum="20" Value="{Binding Preamp, Mode=TwoWay}"/>
+                                <ItemsControl ItemsSource="{Binding Banden}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BandRij">
+                                            <StackPanel Width="36" Spacing="4">
+                                                <Slider Orientation="Vertical" Height="110" Minimum="-20" Maximum="20" IsDirectionReversed="True" Value="{Binding Waarde, Mode=TwoWay}"/>
+                                                <TextBlock Text="{Binding Label}" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource ZachtBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                    <Path x:CompileBindings="False" Width="14" Height="14" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M1,6 H3 L5,3 V13 L3,10 H1 Z M7,5 H13 V7 H7 Z M7,9 H11 V11 H7 Z"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>
