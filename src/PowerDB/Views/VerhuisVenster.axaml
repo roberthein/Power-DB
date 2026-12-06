@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PowerDB.Views.VerhuisVenster"
+        Width="560"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="{DynamicResource PapierBrush}"
+        Foreground="{DynamicResource InktBrush}">
+    <StackPanel Margin="22" Spacing="12">
+        <TextBlock Text="Database van een andere computer" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock TextWrapping="Wrap"
+                   Foreground="{DynamicResource ZachtBrush}"
+                   Text="Beoordelingen, afspeelbeurten en afspeellijsten uit dit bestand vervangen de database op deze computer. De muziekbestanden blijven waar ze zijn. Als de schijf hier een ander pad heeft, vul je het oude en het nieuwe begin in."/>
+        <TextBlock Text="Mappen in dit bestand" FontWeight="SemiBold"/>
+        <TextBlock x:Name="Paden" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
+        <TextBlock Text="Oud begin van het pad"/>
+        <TextBox x:Name="Oud" PlaceholderText="D:\Muziek"/>
+        <TextBlock Text="Nieuw begin van het pad"/>
+        <TextBox x:Name="Nieuw" PlaceholderText="/Volumes/Muziek"/>
+        <TextBlock x:Name="Melding" Foreground="{DynamicResource MeldingBrush}" TextWrapping="Wrap" IsVisible="False"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="tekst" Content="Annuleren" Click="Annuleer" IsCancel="True"/>
+            <Button Classes="start" Content="Overnemen" Click="Doorgaan" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

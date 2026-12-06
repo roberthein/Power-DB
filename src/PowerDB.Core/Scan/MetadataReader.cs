@@ -55,6 +55,9 @@ public static class MetadataReader
             return ZonderTags(info) with { ReadError = ex.Message, Title = titel, Artist = artiest, AlbumArtist = albumArtiest };
         }
 
+        if (duur <= 0)
+            duur = AudioDuur.Milliseconden(info.FullName, info.Exists ? info.Length : 0, bitrate);
+
         var jaar = tag.Year is > 0 and < 3000 ? (int)tag.Year : (int?)null;
         return new TrackDraft
         {
@@ -71,7 +74,7 @@ public static class MetadataReader
             Title = Knip(titel),
             Artist = Knip(artiest),
             AlbumArtist = Knip(albumArtiest),
-            Album = Knip(LeegOf(Schoon(tag.Album), Onbekend.Album)),
+            Album = Knip(AlbumNaam.Kies(Schoon(tag.Album), info.DirectoryName ?? "")),
             Genre = Knip(Schoon(tag.FirstGenre)),
             Year = jaar,
             TrackNumber = tag.Track == 0 ? null : (int)tag.Track,
@@ -90,10 +93,11 @@ public static class MetadataReader
         FileSize = info.Exists ? info.Length : 0,
         ModifiedUtc = info.Exists ? Paden.Stempel(info.LastWriteTimeUtc) : "",
         Format = AudioFormats.FormaatVan(info.Name),
+        DurationMs = AudioDuur.Milliseconden(info.FullName, info.Exists ? info.Length : 0, null),
         Title = Path.GetFileNameWithoutExtension(info.Name),
         Artist = Onbekend.Artiest,
         AlbumArtist = Onbekend.Artiest,
-        Album = Onbekend.Album,
+        Album = AlbumNaam.Kies("", info.DirectoryName ?? ""),
         Genre = ""
     };
 
@@ -103,8 +107,6 @@ public static class MetadataReader
             return "";
         return tekst.Replace("\0", "").Trim();
     }
-
-    static string LeegOf(string tekst, string anders) => tekst.Length == 0 ? anders : tekst;
 
     static string Knip(string tekst, int max = 2000) => tekst.Length <= max ? tekst : tekst[..max];
 

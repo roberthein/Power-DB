@@ -5,6 +5,13 @@
              x:Class="PowerDB.Controls.TrackTabel"
              x:DataType="vm:ITrackScherm"
              x:CompileBindings="True">
+    <DockPanel>
+        <Button DockPanel.Dock="Top"
+                Classes="tekst"
+                Content="Kolommen"
+                HorizontalAlignment="Right"
+                Margin="0,0,0,6"
+                Click="OpenKolommen"/>
     <DataGrid x:Name="Grid"
               x:CompileBindings="False"
               ItemsSource="{Binding Rijen}"
@@ -22,9 +29,11 @@
               ContextRequested="OpContext">
         <DataGrid.Columns>
             <DataGridTextColumn Header="#" Binding="{Binding NummerTekst}" Tag="nummer" Width="56" MinWidth="48"/>
+            <DataGridTextColumn Header="Cd" Binding="{Binding SchijfTekst}" Tag="cd" Width="84" MinWidth="72"/>
             <DataGridTextColumn Header="Titel" Binding="{Binding Titel}" Tag="titel" Width="220" MinWidth="140"/>
             <DataGridTextColumn Header="Artiest" Binding="{Binding Artiest}" Tag="artiest" Width="180" MinWidth="130"/>
             <DataGridTextColumn Header="Album" Binding="{Binding Album}" Tag="album" Width="160" MinWidth="110"/>
+            <DataGridTextColumn Header="Componist" Binding="{Binding Composer}" Tag="componist" Width="160" MinWidth="110"/>
             <DataGridTextColumn Header="Duur" Binding="{Binding DuurTekst}" Tag="duur" Width="72" MinWidth="64"/>
             <DataGridTemplateColumn Header="Sterren" Tag="beoordeling" Width="118" MinWidth="110" SortMemberPath="Beoordeling">
                 <DataGridTemplateColumn.CellTemplate>
@@ -38,8 +47,10 @@
             <DataGridTextColumn Header="Soort" Binding="{Binding Formaat}" Tag="formaat" Width="84" MinWidth="72"/>
             <DataGridTextColumn Header="Gespeeld" Binding="{Binding Afspeelbeurten}" Tag="afspeelbeurten" Width="108" MinWidth="96"/>
             <DataGridTextColumn Header="Laatst" Binding="{Binding LaatstTekst}" Tag="laatst" Width="124" MinWidth="100"/>
+            <DataGridTextColumn Header="Toegevoegd" Binding="{Binding ToegevoegdTekst}" Tag="toegevoegd" Width="124" MinWidth="100"/>
             <DataGridTextColumn Header="Status" Binding="{Binding StatusTekst}" Tag="status" Width="150" MinWidth="120"/>
             <DataGridTextColumn Header="Bestand" Binding="{Binding Bestandsnaam}" Tag="locatie" Width="180" MinWidth="120"/>
         </DataGrid.Columns>
     </DataGrid>
+    </DockPanel>
 </UserControl>

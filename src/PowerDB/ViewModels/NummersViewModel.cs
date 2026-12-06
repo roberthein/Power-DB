@@ -11,15 +11,19 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
     string _kolom = "standaard";
     bool _af;
 
-    public NummersViewModel(BibliotheekStaat staat, ITrackActies acties, MainViewModel hoofd)
+    public NummersViewModel(BibliotheekStaat staat, ITrackActies acties, MainViewModel hoofd, TabelOpslag tabel)
     {
         _staat = staat;
         Acties = acties;
         Hoofd = hoofd;
+        Tabel = tabel;
+        (_kolom, _af) = tabel.SorteerVan(SorteerSleutel, "standaard", false);
     }
 
     public ITrackActies Acties { get; }
     public MainViewModel Hoofd { get; }
+    public TabelOpslag Tabel { get; }
+    public string SorteerSleutel => "nummers";
     public bool KanSorteren => true;
     public TrackRij? GekozenRij { get; set; }
     public long SelecteerId { get; set; }
@@ -56,9 +60,10 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
         else
         {
             _kolom = kolom;
-            _af = kolom is "beoordeling" or "afspeelbeurten" or "laatst";
+            _af = RijSorter.EerstHoog(kolom);
         }
 
+        Tabel.ZetSorteer(SorteerSleutel, _kolom, _af);
         Ververs();
     }
 }

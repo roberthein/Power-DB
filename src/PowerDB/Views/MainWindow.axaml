@@ -62,6 +62,7 @@
                             <Button Classes="nav" Classes.actief="{Binding IsArtiesten}" Content="Artiesten" Command="{Binding GaNaarCommand}" CommandParameter="Artiesten"/>
                             <Button Classes="nav" Classes.actief="{Binding IsGenres}" Content="Genres" Command="{Binding GaNaarCommand}" CommandParameter="Genres"/>
                             <Button Classes="nav" Classes.actief="{Binding IsMappen}" Content="Mappen" Command="{Binding GaNaarCommand}" CommandParameter="Mappen"/>
+                            <Button Classes="nav" Classes.actief="{Binding IsSelecties}" Content="Selecties" Command="{Binding GaNaarCommand}" CommandParameter="Selecties"/>
                             <Button Classes="nav" Classes.actief="{Binding IsAfspeellijsten}" Content="Afspeellijsten" Command="{Binding GaNaarCommand}" CommandParameter="Afspeellijsten"/>
                             <Button Classes="nav" Classes.actief="{Binding IsDuplicaten}" Content="Duplicaten" Command="{Binding GaNaarCommand}" CommandParameter="Duplicaten"/>
                             <Button Classes="nav" Classes.actief="{Binding IsInstellingen}" Content="Instellingen" Command="{Binding GaNaarCommand}" CommandParameter="Instellingen"/>
@@ -90,6 +91,7 @@
                     <Panel IsVisible="{Binding IsArtiesten}"><views:GroepView DataContext="{Binding Artiesten}"/></Panel>
                     <Panel IsVisible="{Binding IsGenres}"><views:GroepView DataContext="{Binding Genres}"/></Panel>
                     <Panel IsVisible="{Binding IsMappen}"><views:GroepView DataContext="{Binding Mappen}"/></Panel>
+                    <Panel IsVisible="{Binding IsSelecties}"><views:GroepView DataContext="{Binding Selecties}"/></Panel>
                     <Panel IsVisible="{Binding IsAfspeellijsten}"><views:AfspeellijstenView DataContext="{Binding Afspeellijsten}"/></Panel>
                     <Panel IsVisible="{Binding IsDuplicaten}"><views:GroepView DataContext="{Binding Duplicaten}"/></Panel>
                     <Panel IsVisible="{Binding IsInstellingen}"><views:InstellingenView DataContext="{Binding Instellingen}"/></Panel>

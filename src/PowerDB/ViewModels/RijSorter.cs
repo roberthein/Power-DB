@@ -4,6 +4,9 @@ namespace PowerDB.ViewModels;
 
 public static class RijSorter
 {
+    public static bool EerstHoog(string kolom) =>
+        kolom is "beoordeling" or "afspeelbeurten" or "laatst" or "toegevoegd";
+
     public static List<TrackRij> Sorteer(IEnumerable<TrackRij> rijen, string kolom, bool aflopend)
     {
         var lijst = rijen.ToList();
@@ -31,6 +34,9 @@ public static class RijSorter
             "beoordeling" => a.Beoordeling.CompareTo(b.Beoordeling),
             "afspeelbeurten" => a.Afspeelbeurten.CompareTo(b.Afspeelbeurten),
             "nummer" => Cijfer(a.Schijf, b.Schijf, a.Nummer, b.Nummer, a.Titel, b.Titel),
+            "componist" => Tekst(a.Composer, b.Composer),
+            "cd" => (a.Schijf ?? 0).CompareTo(b.Schijf ?? 0),
+            "toegevoegd" => a.Toegevoegd.CompareTo(b.Toegevoegd),
             _ => Standaard(a, b)
         };
         if (basis == 0 && kolom is not "nummer" and not "standaard")

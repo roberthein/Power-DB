@@ -13,7 +13,9 @@ De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstg
 3. Zoek, sorteer en blader via Nummers, Albums, Artiesten, Genres en Mappen.
 4. Dubbelklik een nummer om het af te spelen zolang de schijf bereikbaar is. Ontbreekt de schijf, dan noemt een melding de schijf bij naam.
 5. Geef sterren, maak afspeellijsten en bekijk duplicaten. Power DB verwijdert geen muziekbestanden.
-6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de database.
+6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de database. Daar bewaar je ook een kopie van de database, of lees je een kopie van een andere computer in.
+7. Selecties toont vijf sterren, nooit afgespeeld, onlangs toegevoegd, wat er nu bereikbaar is, en wat ontbreekt.
+8. Albums toont de hoezen als raster zolang de schijf aangesloten is. Via Kolommen verberg je kolommen; breedte, zichtbaarheid en sortering blijven bewaard. Componist en cd-nummer komen uit de tags. Een nummer zonder albumtag krijgt de mapnaam. Ontbreekt de duur, dan rekent Power DB die uit het bestand.
 
 ![Nummers](docs/nummers.png)
 
@@ -39,7 +41,13 @@ Op Linux moet LibVLC aanwezig zijn (`libvlc`). Op macOS haalt de build de LibVLC
 - macOS: `~/Library/Application Support/PowerDB/database.db`
 - Linux: `~/.local/share/PowerDB/database.db`
 
-Een oudere `bibliotheek.db` in die map wordt de eerste keer hernoemd naar `database.db`. De database verhuist niet mee naar een andere computer. Paden op een Mac zijn andere paden dan op Windows.
+Een oudere `bibliotheek.db` in die map wordt de eerste keer hernoemd naar `database.db`.
+
+## Meenemen naar een andere computer
+
+Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in het databasebestand. Power DB schrijft niets terug in de muziekbestanden, omdat die schijven vaak niet aangesloten zijn.
+
+Onder Instellingen kies je **Kopie opslaan…**. Het bestand heet bijvoorbeeld `PowerDB-2026-12-06.db`. Op de andere computer kies je **Database inlezen…**. De muziek zelf wordt niet gekopieerd: de schijf moet daar ook bereikbaar zijn. Als het pad anders begint, vul je het oude begin en het nieuwe begin in, bijvoorbeeld `D:\Muziek` en `/Volumes/Muziek`. Lege velden laten de paden staan zoals ze zijn.
 
 ## Windows-map maken
 

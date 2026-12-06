@@ -10,6 +10,7 @@ public enum GroepSoort
     Artiesten,
     Genres,
     Mappen,
+    Selecties,
     Duplicaten
 }
 
@@ -33,34 +34,46 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
     string _kolom;
     bool _af;
 
-    public GroepPaginaViewModel(GroepSoort soort, BibliotheekStaat staat, ITrackActies acties)
+    public GroepPaginaViewModel(GroepSoort soort, BibliotheekStaat staat, ITrackActies acties, TabelOpslag tabel)
     {
         _soort = soort;
         _staat = staat;
         Acties = acties;
+        Tabel = tabel;
         _kolom = soort switch
         {
             GroepSoort.Albums => "nummer",
             GroepSoort.Duplicaten or GroepSoort.Mappen => "locatie",
+            GroepSoort.Selecties => "toegevoegd",
             _ => "standaard"
         };
+        _af = soort == GroepSoort.Selecties;
+        (_kolom, _af) = tabel.SorteerVan(SorteerSleutel, _kolom, _af);
         Kop = soort switch
         {
             GroepSoort.Albums => "Albums",
             GroepSoort.Artiesten => "Artiesten",
             GroepSoort.Genres => "Genres",
             GroepSoort.Mappen => "Mappen",
+            GroepSoort.Selecties => "Selecties",
             _ => "Duplicaten"
         };
-        Uitleg = soort == GroepSoort.Duplicaten
-            ? "Nummers met dezelfde artiest en titel. Power DB verwijdert geen bestanden."
-            : "";
+        Uitleg = soort switch
+        {
+            GroepSoort.Duplicaten => "Nummers met dezelfde artiest en titel. Power DB verwijdert geen bestanden.",
+            GroepSoort.Selecties => "Vaste selecties uit de database. Niets wordt in de muziekbestanden geschreven.",
+            _ => ""
+        };
         LeegTekst = soort == GroepSoort.Duplicaten
             ? "Geen duplicaten gevonden."
             : "Nog niets om te tonen.";
     }
 
     public ITrackActies Acties { get; }
+    public TabelOpslag Tabel { get; }
+    public string SorteerSleutel => _soort.ToString();
+    public bool IsRaster => _soort == GroepSoort.Albums;
+    public bool IsLijst => !IsRaster;
     public bool KanSorteren => true;
     public TrackRij? GekozenRij { get; set; }
     public long SelecteerId { get; set; }
@@ -95,7 +108,11 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         var sleutel = Geselecteerd?.Sleutel;
         Groepen = new ObservableCollection<GroepRij>(zichtbaar);
         Leeg = Groepen.Count == 0;
-        Teller = Leeg ? "" : Nl.Aantal(Groepen.Count, "groep", "groepen");
+        Teller = Leeg
+            ? ""
+            : _soort == GroepSoort.Selecties
+                ? Nl.Aantal(Groepen.Count, "selectie", "selecties")
+                : Nl.Aantal(Groepen.Count, "groep", "groepen");
         Geselecteerd = Groepen.FirstOrDefault(g => g.Sleutel == sleutel) ?? Groepen.FirstOrDefault();
         VulTracks();
     }
@@ -109,9 +126,10 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         else
         {
             _kolom = kolom;
-            _af = false;
+            _af = RijSorter.EerstHoog(kolom);
         }
 
+        Tabel.ZetSorteer(SorteerSleutel, _kolom, _af);
         VulTracks();
     }
 
@@ -157,8 +175,48 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         GroepSoort.Artiesten => Groepeer(alles, t => (Nl.Vouw(t.Artiest), ""), t => t.Artiest, t => AlbumsVan(t.Artiest, alles), false),
         GroepSoort.Genres => Groepeer(alles, t => (Nl.Vouw(string.IsNullOrWhiteSpace(t.Genre) ? "Zonder genre" : t.Genre), ""), t => string.IsNullOrWhiteSpace(t.Genre) ? "Zonder genre" : t.Genre, _ => "", false),
         GroepSoort.Mappen => Groepeer(alles, t => (t.Map, t.BronId.ToString()), t => PadNaam(t.Map), t => t.Map, false),
+        GroepSoort.Selecties => Selecties(alles),
         _ => Duplicaten(alles)
     };
+
+    List<GroepRij> Selecties(IReadOnlyList<TrackRij> alles)
+    {
+        var grens = DateTime.UtcNow.AddDays(-90);
+        var lijst = new List<GroepRij>
+        {
+            Selectie("vijf", "Vijf sterren", "Beoordeling 5", alles.Where(t => t.Beoordeling == 5)),
+            Selectie("nooit", "Nooit afgespeeld", "Nog geen afspeelbeurt", alles.Where(t => t.Afspeelbeurten == 0)),
+            Selectie("recent", "Onlangs toegevoegd", "De laatste 90 dagen", alles.Where(t => t.Toegevoegd >= grens)),
+            Selectie("schijf", "Op deze schijf", "Nu bereikbaar", alles.Where(t => t.Beschikbaar)),
+            Selectie("mist", "Ontbrekend", "Niet bereikbaar", alles.Where(t => !t.Beschikbaar))
+        };
+        foreach (var groep in alles.GroupBy(t => string.IsNullOrWhiteSpace(t.SchijfNaam) ? t.BronLabel : t.SchijfNaam)
+                     .OrderBy(g => g.Key, Nl.Vergelijk))
+        {
+            var online = groep.Any(t => t.BronOnline == true);
+            lijst.Add(Selectie(
+                "disk:" + groep.Key,
+                groep.Key,
+                online ? "Aangesloten" : "Niet aangesloten",
+                groep));
+        }
+
+        return lijst;
+    }
+
+    GroepRij Selectie(string sleutel, string titel, string sub, IEnumerable<TrackRij> leden)
+    {
+        var ids = leden.Select(t => t.Id).ToArray();
+        return new GroepRij
+        {
+            Sleutel = sleutel,
+            Titel = titel,
+            Subtitel = sub,
+            Meta = Nl.Aantal(ids.Length, "nummer", "nummers"),
+            Letter = LetterVan(titel),
+            Ids = ids
+        };
+    }
 
     static string AlbumsVan(string artiest, IReadOnlyList<TrackRij> alles)
     {

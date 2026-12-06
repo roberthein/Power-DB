@@ -39,6 +39,7 @@ public partial class TrackRij : ObservableObject
         BronLabel = track.SourceLabel;
         SchijfNaam = track.DiskName;
         SchijfWortel = track.DiskRoot;
+        Toegevoegd = track.DateAddedUtc;
         _stil = false;
     }
 
@@ -65,6 +66,7 @@ public partial class TrackRij : ObservableObject
     public string BronLabel { get; }
     public string SchijfNaam { get; }
     public string SchijfWortel { get; }
+    public DateTime Toegevoegd { get; }
     public bool? BronOnline { get; private set; }
     public bool Ontbreekt { get; private set; }
 
@@ -97,6 +99,8 @@ public partial class TrackRij : ObservableObject
     public string DuurTekst => Nl.Duur(DuurMs);
     public string JaarTekst => Jaar is > 0 ? Jaar.Value.ToString(Nl.Cultuur) : "";
     public string LaatstTekst => Nl.Datum(LaatstAfgespeeld);
+    public string ToegevoegdTekst => Nl.Datum(Toegevoegd);
+    public string SchijfTekst => Schijf is > 0 ? Schijf.Value.ToString(Nl.Cultuur) : "";
     public string GenreTekst => string.IsNullOrWhiteSpace(Genre) ? "" : Genre;
 
     public string Techniek
@@ -184,5 +188,7 @@ public interface ITrackScherm
     TrackRij? GekozenRij { get; set; }
     ObservableCollection<TrackRij> Rijen { get; set; }
     long SelecteerId { get; set; }
+    TabelOpslag Tabel { get; }
+    string SorteerSleutel { get; }
     void Sorteer(string kolom);
 }

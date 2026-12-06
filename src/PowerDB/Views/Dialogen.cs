@@ -34,6 +34,15 @@ public static class Dialogen
         return await venster.ShowDialog<string?>(eigenaar);
     }
 
+    public static async Task<VerhuisKeuze?> Verhuis(IReadOnlyList<string> paden)
+    {
+        var eigenaar = Eigenaar();
+        if (eigenaar is null)
+            return null;
+        var venster = new VerhuisVenster(paden);
+        return await venster.ShowDialog<VerhuisKeuze?>(eigenaar);
+    }
+
     public static async Task<bool> Bevestig(string titel, string tekst, string knop)
     {
         var eigenaar = Eigenaar();

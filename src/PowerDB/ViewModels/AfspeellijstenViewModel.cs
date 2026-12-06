@@ -19,14 +19,17 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
     readonly BibliotheekStaat _staat;
     IReadOnlyList<long>? _wachtend;
 
-    public AfspeellijstenViewModel(LibraryDatabase db, BibliotheekStaat staat, ITrackActies acties)
+    public AfspeellijstenViewModel(LibraryDatabase db, BibliotheekStaat staat, ITrackActies acties, TabelOpslag tabel)
     {
         _db = db;
         _staat = staat;
         Acties = acties;
+        Tabel = tabel;
     }
 
     public ITrackActies Acties { get; }
+    public TabelOpslag Tabel { get; }
+    public string SorteerSleutel => "afspeellijsten";
     public bool KanSorteren => false;
     public TrackRij? GekozenRij { get; set; }
 

@@ -18,6 +18,7 @@ public enum Scherm
     Artiesten,
     Genres,
     Mappen,
+    Selecties,
     Afspeellijsten,
     Duplicaten,
     Instellingen
@@ -45,15 +46,17 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Uiterlijk.PasTekst(Voorkeuren.TekstProcent);
         Uiterlijk.PasThema(Voorkeuren.Thema);
         Staat = new BibliotheekStaat(_db);
+        Tabel = new TabelOpslag(_db);
         _engine = new LibVlcAfspeler();
         Speler = new SpelerViewModel(_engine, Staat, _db, Voorkeuren, Bewaar);
-        Nummers = new NummersViewModel(Staat, this, this);
-        Albums = new GroepPaginaViewModel(GroepSoort.Albums, Staat, this);
-        Artiesten = new GroepPaginaViewModel(GroepSoort.Artiesten, Staat, this);
-        Genres = new GroepPaginaViewModel(GroepSoort.Genres, Staat, this);
-        Mappen = new GroepPaginaViewModel(GroepSoort.Mappen, Staat, this);
-        Duplicaten = new GroepPaginaViewModel(GroepSoort.Duplicaten, Staat, this);
-        Afspeellijsten = new AfspeellijstenViewModel(_db, Staat, this);
+        Nummers = new NummersViewModel(Staat, this, this, Tabel);
+        Albums = new GroepPaginaViewModel(GroepSoort.Albums, Staat, this, Tabel);
+        Artiesten = new GroepPaginaViewModel(GroepSoort.Artiesten, Staat, this, Tabel);
+        Genres = new GroepPaginaViewModel(GroepSoort.Genres, Staat, this, Tabel);
+        Mappen = new GroepPaginaViewModel(GroepSoort.Mappen, Staat, this, Tabel);
+        Selecties = new GroepPaginaViewModel(GroepSoort.Selecties, Staat, this, Tabel);
+        Duplicaten = new GroepPaginaViewModel(GroepSoort.Duplicaten, Staat, this, Tabel);
+        Afspeellijsten = new AfspeellijstenViewModel(_db, Staat, this, Tabel);
         Instellingen = new InstellingenViewModel(
             _db, Uiterlijk, Voorkeuren, this, Bewaar, Inlezen, VerwijderOntbrekend, () => _ = HerlaadAsync());
         _scanner = new LibraryScanner(_db);
@@ -72,12 +75,14 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public Voorkeuren Voorkeuren { get; }
     public UiterlijkDienst Uiterlijk { get; }
     public BibliotheekStaat Staat { get; }
+    public TabelOpslag Tabel { get; }
     public SpelerViewModel Speler { get; }
     public NummersViewModel Nummers { get; }
     public GroepPaginaViewModel Albums { get; }
     public GroepPaginaViewModel Artiesten { get; }
     public GroepPaginaViewModel Genres { get; }
     public GroepPaginaViewModel Mappen { get; }
+    public GroepPaginaViewModel Selecties { get; }
     public GroepPaginaViewModel Duplicaten { get; }
     public AfspeellijstenViewModel Afspeellijsten { get; }
     public InstellingenViewModel Instellingen { get; }
@@ -110,6 +115,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public bool IsArtiesten => Scherm == Scherm.Artiesten;
     public bool IsGenres => Scherm == Scherm.Genres;
     public bool IsMappen => Scherm == Scherm.Mappen;
+    public bool IsSelecties => Scherm == Scherm.Selecties;
     public bool IsAfspeellijsten => Scherm == Scherm.Afspeellijsten;
     public bool IsDuplicaten => Scherm == Scherm.Duplicaten;
     public bool IsInstellingen => Scherm == Scherm.Instellingen;
@@ -121,6 +127,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Scherm.Artiesten => "Artiesten",
         Scherm.Genres => "Genres",
         Scherm.Mappen => "Mappen",
+        Scherm.Selecties => "Selecties",
         Scherm.Afspeellijsten => "Afspeellijsten",
         Scherm.Duplicaten => "Duplicaten",
         _ => "Instellingen"
@@ -137,6 +144,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         OnPropertyChanged(nameof(IsArtiesten));
         OnPropertyChanged(nameof(IsGenres));
         OnPropertyChanged(nameof(IsMappen));
+        OnPropertyChanged(nameof(IsSelecties));
         OnPropertyChanged(nameof(IsAfspeellijsten));
         OnPropertyChanged(nameof(IsDuplicaten));
         OnPropertyChanged(nameof(IsInstellingen));
@@ -425,6 +433,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Artiesten.ZetZoek(_zoekConcept);
         Genres.ZetZoek(_zoekConcept);
         Mappen.ZetZoek(_zoekConcept);
+        Selecties.ZetZoek(_zoekConcept);
         Duplicaten.ZetZoek(_zoekConcept);
         WerkTeller();
     }
@@ -438,6 +447,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             Scherm.Artiesten => Artiesten.Teller,
             Scherm.Genres => Genres.Teller,
             Scherm.Mappen => Mappen.Teller,
+            Scherm.Selecties => Selecties.Teller,
             Scherm.Afspeellijsten => Afspeellijsten.Teller,
             Scherm.Duplicaten => Duplicaten.Teller,
             _ => ""
@@ -503,6 +513,112 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine("Voorkeuren opslaan mislukt: " + ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    async Task KopieOpslaan()
+    {
+        if (Bezig)
+        {
+            await Dialogen.Toon("Bezig met inlezen", "Wacht tot de muziek in de database staat.");
+            return;
+        }
+
+        var venster = Venster();
+        if (venster is null)
+            return;
+        var bestand = await venster.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Kopie van de database opslaan",
+            SuggestedFileName = "PowerDB-" + DateTime.Now.ToString("yyyy-MM-dd") + ".db",
+            DefaultExtension = "db",
+            FileTypeChoices = [new FilePickerFileType("Power DB") { Patterns = ["*.db"] }]
+        });
+        var pad = bestand?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(pad))
+            return;
+
+        try
+        {
+            await Task.Run(() => _db.KopieerNaar(pad));
+            await Dialogen.Toon(
+                "Kopie opgeslagen",
+                "De database staat in " + pad + ". De muziekbestanden zijn niet meegekopieerd. Op de andere computer kies je Instellingen en daarna Database inlezen.");
+        }
+        catch (Exception ex)
+        {
+            await Dialogen.Toon("Kopiëren mislukt", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    async Task DatabaseInlezen()
+    {
+        if (Bezig)
+        {
+            await Dialogen.Toon("Bezig met inlezen", "Wacht tot de muziek in de database staat.");
+            return;
+        }
+
+        var venster = Venster();
+        if (venster is null)
+            return;
+        var bestanden = await venster.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Database van een andere computer",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Power DB") { Patterns = ["*.db"] },
+                new FilePickerFileType("Alle bestanden") { Patterns = ["*"] }
+            ]
+        });
+        var pad = bestanden.Count == 0 ? null : bestanden[0].TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(pad))
+            return;
+
+        IReadOnlyList<string> paden;
+        try
+        {
+            paden = await Task.Run(() => LibraryDatabase.BronPaden(pad));
+        }
+        catch (Exception ex)
+        {
+            await Dialogen.Toon("Inlezen mislukt", ex.Message);
+            return;
+        }
+
+        var keuze = await Dialogen.Verhuis(paden);
+        if (keuze is null)
+            return;
+        var ok = await Dialogen.Bevestig(
+            "Database overnemen",
+            "De database op deze computer wordt vervangen door het gekozen bestand. Beoordelingen en afspeellijsten die alleen hier staan, gaan daarbij verloren.",
+            "Overnemen");
+        if (!ok)
+            return;
+
+        try
+        {
+            Speler.LeegWachtrijCommand.Execute(null);
+            await Task.Run(() =>
+            {
+                _db.VervangBestand(pad);
+                if (keuze.Oud.Length > 0 && keuze.Nieuw.Length > 0)
+                {
+                    _db.VervangVoorvoegsel(keuze.Oud, keuze.Nieuw);
+                    _db.HerstelDuur();
+                }
+            });
+            await HerlaadAsync();
+            await Dialogen.Toon(
+                "Database overgenomen",
+                "Beoordelingen, afspeelbeurten en afspeellijsten komen uit het ingelezen bestand. De muziek zelf is niet verplaatst.");
+        }
+        catch (Exception ex)
+        {
+            await Dialogen.Toon("Inlezen mislukt", ex.Message);
         }
     }
 

@@ -15,9 +15,27 @@ public partial class TrackTabel : UserControl
     public static readonly StyledProperty<long> SelecteerIdProperty =
         AvaloniaProperty.Register<TrackTabel, long>(nameof(SelecteerId));
 
+    readonly DispatcherTimer _breedteTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    bool _pastToe;
+    bool _bezigKolom;
+    bool _gekoppeld;
+
     public TrackTabel()
     {
         InitializeComponent();
+        _breedteTimer.Tick += BewaarBreedtes;
+        DataContextChanged += (_, _) => PasIndeling();
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (!_gekoppeld)
+            {
+                _gekoppeld = true;
+                foreach (var kolom in Grid.Columns)
+                    kolom.PropertyChanged += KolomGewijzigd;
+            }
+
+            PasIndeling();
+        };
         Grid.PropertyChanged += (_, e) =>
         {
             if (e.Property == DataGrid.ItemsSourceProperty)
@@ -148,4 +166,127 @@ public partial class TrackTabel : UserControl
 
     static MenuItem Item(string kop, Action actie) =>
         new() { Header = kop, Command = new RelayCommand(actie) };
+
+    void OpenKolommen(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control knop)
+            return;
+        var paneel = new StackPanel { Spacing = 4, MinWidth = 180, Margin = new Thickness(12) };
+        foreach (var kolom in Grid.Columns)
+        {
+            if (kolom.Tag is not string tag)
+                continue;
+            var vak = new CheckBox { Content = LabelVan(tag), IsChecked = kolom.IsVisible };
+            var vast = kolom;
+            vak.IsCheckedChanged += (_, _) =>
+            {
+                if (_bezigKolom)
+                    return;
+                var aan = vak.IsChecked == true;
+                var zichtbaar = Grid.Columns.Count(c => c.IsVisible);
+                if (!aan && vast.IsVisible && zichtbaar <= 1)
+                {
+                    _bezigKolom = true;
+                    vak.IsChecked = true;
+                    _bezigKolom = false;
+                    return;
+                }
+
+                vast.IsVisible = aan;
+                BewaarKolom(vast);
+            };
+            paneel.Children.Add(vak);
+        }
+
+        new Flyout { Content = paneel }.ShowAt(knop);
+    }
+
+    void KolomGewijzigd(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (_pastToe || e.Property != DataGridColumn.WidthProperty)
+            return;
+        _breedteTimer.Stop();
+        _breedteTimer.Start();
+    }
+
+    void BewaarBreedtes(object? sender, EventArgs e)
+    {
+        _breedteTimer.Stop();
+        if (DataContext is not ITrackScherm scherm)
+            return;
+        var kolommen = new List<(string Tag, double Breedte, bool Zichtbaar)>();
+        foreach (var kolom in Grid.Columns)
+        {
+            if (kolom.Tag is not string tag || !kolom.Width.IsAbsolute)
+                continue;
+            kolommen.Add((tag, kolom.Width.Value, kolom.IsVisible));
+        }
+
+        if (kolommen.Count > 0)
+            scherm.Tabel.ZetKolommen(kolommen);
+    }
+
+    void BewaarKolom(DataGridColumn kolom)
+    {
+        if (DataContext is not ITrackScherm scherm || kolom.Tag is not string tag)
+            return;
+        var breedte = kolom.Width.IsAbsolute ? kolom.Width.Value : kolom.MinWidth;
+        scherm.Tabel.ZetKolom(tag, breedte, kolom.IsVisible);
+    }
+
+    void PasIndeling()
+    {
+        if (DataContext is not ITrackScherm scherm)
+            return;
+        _pastToe = true;
+        try
+        {
+            var verbergen = new List<DataGridColumn>();
+            foreach (var kolom in Grid.Columns)
+            {
+                if (kolom.Tag is not string tag)
+                    continue;
+                var stand = scherm.Tabel.Kolommen.FirstOrDefault(k => k.Tag == tag);
+                if (stand is null)
+                    continue;
+                if (stand.Breedte >= kolom.MinWidth)
+                    kolom.Width = new DataGridLength(stand.Breedte);
+                if (stand.Zichtbaar)
+                    kolom.IsVisible = true;
+                else
+                    verbergen.Add(kolom);
+            }
+
+            var blijven = Grid.Columns.Count(c => c.Tag is string && !verbergen.Contains(c));
+            if (blijven == 0 && verbergen.Count > 0)
+                verbergen.RemoveAt(0);
+            foreach (var kolom in verbergen)
+                kolom.IsVisible = false;
+        }
+        finally
+        {
+            _pastToe = false;
+        }
+    }
+
+    static string LabelVan(string tag) => tag switch
+    {
+        "nummer" => "Nummer",
+        "cd" => "Cd",
+        "titel" => "Titel",
+        "artiest" => "Artiest",
+        "album" => "Album",
+        "componist" => "Componist",
+        "duur" => "Duur",
+        "beoordeling" => "Sterren",
+        "jaar" => "Jaar",
+        "genre" => "Genre",
+        "formaat" => "Soort",
+        "afspeelbeurten" => "Gespeeld",
+        "laatst" => "Laatst",
+        "toegevoegd" => "Toegevoegd",
+        "status" => "Status",
+        "locatie" => "Bestand",
+        _ => tag
+    };
 }

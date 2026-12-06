@@ -72,7 +72,12 @@
                 <TextBlock Text="{Binding Hoofd.NummersTekst}"/>
                 <TextBlock Text="{Binding Hoofd.AlbumsTekst}"/>
                 <TextBlock Text="Hoezen worden uit het bestand gelezen zolang het bereikbaar is. Power DB kopieert geen muziek en bewaart geen hoezen." TextWrapping="Wrap"/>
-                <TextBlock Text="Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in deze database, niet in de muziekbestanden." TextWrapping="Wrap"/>
+                <TextBlock Text="Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in deze database. Power DB schrijft niets terug in de muziekbestanden." TextWrapping="Wrap"/>
+                <TextBlock Text="Een kopie neemt die gegevens mee naar een andere computer. De muziek zelf blijft op de schijf. Als het pad daar anders begint, vul je bij het inlezen het oude en het nieuwe begin in." TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="tekst" Content="Kopie opslaan…" Command="{Binding Hoofd.KopieOpslaanCommand}"/>
+                    <Button Classes="tekst" Content="Database inlezen…" Command="{Binding Hoofd.DatabaseInlezenCommand}"/>
+                </StackPanel>
                 <TextBlock Text="{Binding DatabaseTekst}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
             </StackPanel>
 

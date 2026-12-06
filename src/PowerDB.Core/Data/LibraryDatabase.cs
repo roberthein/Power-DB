@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 
@@ -21,22 +22,13 @@ public sealed class LibraryDatabase : IDisposable
         {
             DataSource = pad,
             Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
+            Cache = SqliteCacheMode.Shared,
+            Pooling = false
         }.ToString());
-        _conn.Open();
-        using (var pragma = _conn.CreateCommand())
-        {
-            pragma.CommandText = "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
-            pragma.ExecuteNonQuery();
-        }
-
-        using (var journal = _conn.CreateCommand())
-        {
-            journal.CommandText = "PRAGMA journal_mode=WAL;";
-            journal.ExecuteScalar();
-        }
-
+        OpenVerbinding();
         Migreer();
+        HerstelOnbekendeAlbums();
+        HerstelDuur();
     }
 
     public void Dispose() => _conn.Dispose();
@@ -611,6 +603,329 @@ public sealed class LibraryDatabase : IDisposable
         cmd.Parameters.AddWithValue("$componist", concept.Composer);
         cmd.Parameters.AddWithValue("$opmerking", concept.Comment);
         cmd.Parameters.AddWithValue("$fout", (object?)concept.ReadError ?? DBNull.Value);
+    }
+
+    public void KopieerNaar(string doel)
+    {
+        if (string.IsNullOrWhiteSpace(doel))
+            throw new ArgumentException("Kies een bestand.");
+        if (ZelfdeBestand(doel, Pad))
+            throw new InvalidOperationException("Kies een ander bestand dan de database die nu open is.");
+        var map = Path.GetDirectoryName(doel);
+        if (!string.IsNullOrEmpty(map))
+            Directory.CreateDirectory(map);
+
+        lock (_poort)
+        {
+            using (var checkpoint = Opdracht("PRAGMA wal_checkpoint(TRUNCATE);"))
+                checkpoint.ExecuteNonQuery();
+            using var bestemming = new SqliteConnection(Verbinding(doel));
+            bestemming.Open();
+            _conn.BackupDatabase(bestemming);
+            using var checkpointDoel = bestemming.CreateCommand();
+            checkpointDoel.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            checkpointDoel.ExecuteNonQuery();
+        }
+    }
+
+    public void VervangBestand(string bron)
+    {
+        if (!File.Exists(bron))
+            throw new FileNotFoundException("Het databasebestand is niet gevonden.", bron);
+        if (ZelfdeBestand(bron, Pad))
+            throw new InvalidOperationException("Kies een ander bestand dan de database die nu open is.");
+
+        lock (_poort)
+        {
+            var tijdelijk = Pad + ".vorig";
+            var inkomend = Pad + ".inkomend";
+            using (var checkpoint = Opdracht("PRAGMA wal_checkpoint(TRUNCATE);"))
+                checkpoint.ExecuteNonQuery();
+            SluitBestand();
+            try
+            {
+                File.Copy(Pad, tijdelijk, true);
+                WisWal();
+                KopieerSqlite(bron, inkomend);
+                if (!BestandIsPowerDb(inkomend))
+                    throw new InvalidDataException("Dit bestand is geen Power DB-database.");
+                File.Copy(inkomend, Pad, true);
+                WisWal();
+                WisBijbestand(inkomend);
+                OpenVerbinding();
+                Migreer();
+                HerstelOnbekendeAlbums();
+                HerstelDuur();
+                if (File.Exists(tijdelijk))
+                    File.Delete(tijdelijk);
+                if (File.Exists(inkomend))
+                    File.Delete(inkomend);
+            }
+            catch
+            {
+                try
+                {
+                    SluitBestand();
+                    if (File.Exists(tijdelijk))
+                        File.Copy(tijdelijk, Pad, true);
+                    WisWal();
+                    OpenVerbinding();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine("Database terugzetten mislukt: " + ex.Message);
+                }
+
+                throw;
+            }
+        }
+    }
+
+    public int VervangVoorvoegsel(string van, string naar)
+    {
+        lock (_poort)
+        {
+            try
+            {
+                var n = 0;
+                Transactie(() =>
+                {
+                    n += Herschrijf("tracks", "file_path", van, naar);
+                    n += Herschrijf("tracks", "folder_path", van, naar);
+                    n += Herschrijf("sources", "path", van, naar);
+                    n += Herschrijf("sources", "disk_root", van, naar);
+                    n += Herschrijf("scan_issues", "file_path", van, naar);
+                    WerkSchijvenBij();
+                });
+                return n;
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+            {
+                throw new InvalidOperationException("Twee paden zouden hetzelfde worden. Kies een ander begin.");
+            }
+        }
+    }
+
+    public int HerstelOnbekendeAlbums()
+    {
+        lock (_poort)
+        {
+            using var sel = Opdracht("SELECT id, folder_path FROM tracks WHERE album = $album");
+            sel.Parameters.AddWithValue("$album", Onbekend.Album);
+            var updates = new List<(long Id, string Album)>();
+            using (var lezer = sel.ExecuteReader())
+            {
+                while (lezer.Read())
+                {
+                    var naam = AlbumNaam.UitMap(lezer.GetString(1));
+                    if (naam.Length == 0)
+                        continue;
+                    updates.Add((lezer.GetInt64(0), naam));
+                }
+            }
+
+            using var upd = Opdracht("UPDATE tracks SET album = $album WHERE id = $id");
+            var album = upd.Parameters.Add("$album", SqliteType.Text);
+            var id = upd.Parameters.Add("$id", SqliteType.Integer);
+            foreach (var (trackId, naam) in updates)
+            {
+                album.Value = naam;
+                id.Value = trackId;
+                upd.ExecuteNonQuery();
+            }
+
+            return updates.Count;
+        }
+    }
+
+    public int HerstelDuur()
+    {
+        lock (_poort)
+        {
+            using var sel = Opdracht("""
+                SELECT id, file_path, file_size, bitrate
+                FROM tracks
+                WHERE duration_ms = 0 AND missing = 0
+                """);
+            var updates = new List<(long Id, int Duur)>();
+            using (var lezer = sel.ExecuteReader())
+            {
+                while (lezer.Read())
+                {
+                    var pad = lezer.GetString(1);
+                    if (!File.Exists(pad))
+                        continue;
+                    var grootte = lezer.GetInt64(2);
+                    int? bitrate = lezer.IsDBNull(3) ? null : lezer.GetInt32(3);
+                    var ms = AudioDuur.Milliseconden(pad, grootte, bitrate);
+                    if (ms > 0)
+                        updates.Add((lezer.GetInt64(0), ms));
+                }
+            }
+
+            using var upd = Opdracht("UPDATE tracks SET duration_ms = $duur WHERE id = $id");
+            var duur = upd.Parameters.Add("$duur", SqliteType.Integer);
+            var id = upd.Parameters.Add("$id", SqliteType.Integer);
+            foreach (var (trackId, ms) in updates)
+            {
+                duur.Value = ms;
+                id.Value = trackId;
+                upd.ExecuteNonQuery();
+            }
+
+            return updates.Count;
+        }
+    }
+
+    public static IReadOnlyList<string> BronPaden(string bestand)
+    {
+        if (!File.Exists(bestand))
+            throw new FileNotFoundException("Het databasebestand is niet gevonden.", bestand);
+        using var conn = new SqliteConnection(Verbinding(bestand, SqliteOpenMode.ReadOnly));
+        conn.Open();
+        using (var check = conn.CreateCommand())
+        {
+            check.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sources'";
+            if (check.ExecuteScalar() is null)
+                throw new InvalidDataException("Dit bestand is geen Power DB-database.");
+        }
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT path FROM sources ORDER BY path";
+        using var lezer = cmd.ExecuteReader();
+        var lijst = new List<string>();
+        while (lezer.Read())
+            lijst.Add(lezer.GetString(0));
+        return lijst;
+    }
+
+    int Herschrijf(string tabel, string kolom, string van, string naar)
+    {
+        using var sel = Opdracht($"SELECT rowid, {kolom} FROM {tabel}");
+        var updates = new List<(long Id, string Pad)>();
+        using (var lezer = sel.ExecuteReader())
+        {
+            while (lezer.Read())
+            {
+                if (lezer.IsDBNull(1))
+                    continue;
+                var huidig = lezer.GetString(1);
+                var nieuw = PadVoorvoegsel.Vervang(huidig, van, naar);
+                if (nieuw is null || nieuw == huidig)
+                    continue;
+                updates.Add((lezer.GetInt64(0), nieuw));
+            }
+        }
+
+        using var upd = Opdracht($"UPDATE {tabel} SET {kolom} = $n WHERE rowid = $id");
+        var pad = upd.Parameters.Add("$n", SqliteType.Text);
+        var id = upd.Parameters.Add("$id", SqliteType.Integer);
+        foreach (var (rij, nieuw) in updates)
+        {
+            pad.Value = nieuw;
+            id.Value = rij;
+            upd.ExecuteNonQuery();
+        }
+
+        return updates.Count;
+    }
+
+    void WerkSchijvenBij()
+    {
+        using var sel = Opdracht("SELECT id, path FROM sources");
+        var rijen = new List<(long Id, string Pad)>();
+        using (var lezer = sel.ExecuteReader())
+        {
+            while (lezer.Read())
+                rijen.Add((lezer.GetInt64(0), lezer.GetString(1)));
+        }
+
+        using var upd = Opdracht("UPDATE sources SET disk_name = $n, disk_root = $w WHERE id = $id");
+        var naam = upd.Parameters.Add("$n", SqliteType.Text);
+        var wortel = upd.Parameters.Add("$w", SqliteType.Text);
+        var id = upd.Parameters.Add("$id", SqliteType.Integer);
+        foreach (var (bronId, pad) in rijen)
+        {
+            var schijf = Schijven.Van(pad);
+            naam.Value = schijf.Naam;
+            wortel.Value = schijf.Wortel;
+            id.Value = bronId;
+            upd.ExecuteNonQuery();
+        }
+    }
+
+    void OpenVerbinding()
+    {
+        if (_conn.State != ConnectionState.Open)
+            _conn.Open();
+        using (var pragma = Opdracht("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;"))
+            pragma.ExecuteNonQuery();
+        using var journal = Opdracht("PRAGMA journal_mode=WAL;");
+        journal.ExecuteScalar();
+    }
+
+    void SluitBestand()
+    {
+        if (_conn.State != ConnectionState.Closed)
+            _conn.Close();
+    }
+
+    void WisWal() => WisBijbestand(Pad);
+
+    static void WisBijbestand(string pad)
+    {
+        foreach (var extra in new[] { pad + "-wal", pad + "-shm" })
+        {
+            if (File.Exists(extra))
+                File.Delete(extra);
+        }
+    }
+
+    static void KopieerSqlite(string van, string naar)
+    {
+        if (File.Exists(naar))
+            File.Delete(naar);
+        WisBijbestand(naar);
+        using var bron = new SqliteConnection(Verbinding(van));
+        bron.Open();
+        using var doel = new SqliteConnection(Verbinding(naar));
+        doel.Open();
+        bron.BackupDatabase(doel);
+        using var checkpoint = doel.CreateCommand();
+        checkpoint.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+        checkpoint.ExecuteNonQuery();
+    }
+
+    static bool BestandIsPowerDb(string pad)
+    {
+        using var conn = new SqliteConnection(Verbinding(pad, SqliteOpenMode.ReadOnly));
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT COUNT(*) FROM sqlite_master
+            WHERE type = 'table' AND name IN ('tracks', 'sources')
+            """;
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) == 2;
+    }
+
+    static string Verbinding(string pad, SqliteOpenMode mode = SqliteOpenMode.ReadWriteCreate) =>
+        new SqliteConnectionStringBuilder
+        {
+            DataSource = pad,
+            Mode = mode,
+            Pooling = false
+        }.ToString();
+
+    static bool ZelfdeBestand(string a, string b)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
     const string TrackSql = """
