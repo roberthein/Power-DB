@@ -8,4 +8,5 @@ if [[ -x "${HOME}/.dotnet/dotnet" ]]; then
 fi
 rm -rf dist/windows
 dotnet publish src/PowerDB/PowerDB.csproj -c Release -r win-x64 --self-contained true -o dist/windows
+rm -rf dist/windows/libvlc/win-x86 dist/windows/libvlc/win-arm64
 echo "Klaar: dist/windows/PowerDB.exe"
