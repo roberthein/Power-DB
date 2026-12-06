@@ -52,7 +52,12 @@
                 </StackPanel>
                 <Grid Grid.Column="1" ColumnDefinitions="44,*,52" ColumnSpacing="8" VerticalAlignment="Center">
                     <TextBlock Text="{Binding PositieTekst}" VerticalAlignment="Center" Foreground="{DynamicResource ZachtBrush}"/>
-                    <Slider x:Name="Zoeker" Grid.Column="1" Minimum="0" Maximum="{Binding DuurSlider}" Value="{Binding PositieMs, Mode=TwoWay}"/>
+                    <Slider x:Name="Zoeker" Grid.Column="1" Minimum="0" Maximum="{Binding DuurSlider}" Value="{Binding PositieMs, Mode=TwoWay}">
+                        <Slider.Resources>
+                            <SolidColorBrush x:Key="SliderThumbBorderBrush" Color="#111111"/>
+                            <SolidColorBrush x:Key="SliderOuterThumbBackground" Color="#111111"/>
+                        </Slider.Resources>
+                    </Slider>
                     <TextBlock Grid.Column="2" Text="{Binding DuurTekst}" VerticalAlignment="Center" Foreground="{DynamicResource ZachtBrush}"/>
                 </Grid>
             </Grid>
