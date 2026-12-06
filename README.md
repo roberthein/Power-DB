@@ -2,7 +2,7 @@
 
 Power DB is een database voor de muziek op één computer, door Henk Hooijmans. Je wijst een map of een hele schijf aan. Power DB leest die plek met alle submappen, en de bestanden blijven waar ze zijn. De database onthoudt de gegevens, het pad, beoordelingen, afspeelbeurten en afspeellijsten.
 
-De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het uiterlijk is zwart-wit met een blauwe tint, ronde hoeken en schaduw.
+De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu links is wit met zwarte tekst. Licht en donker hebben elk één blauw.
 
 ![Startscherm](docs/start.png)
 

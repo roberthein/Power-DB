@@ -10,16 +10,18 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </UserControl.Styles>
-    <Border Classes="kaart"
-            Padding="18,12"
-            MaxHeight="168">
+    <Border Background="{DynamicResource ZijdeBrush}"
+            BorderBrush="{DynamicResource LijnBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="16,10"
+            MaxHeight="132">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <controls:HoesBeeld Width="68" Height="68" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Hoek="16"/>
+                <controls:HoesBeeld Width="56" Height="56" Pad="{Binding HoesPad}" Letter="{Binding Letter}"/>
                 <StackPanel VerticalAlignment="Center" MaxWidth="360" Spacing="2">
-                    <TextBlock Text="{Binding Titel}" FontWeight="Bold" FontSize="18" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Subtitel}" FontSize="14" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" MaxHeight="22"/>
-                    <TextBlock Text="{Binding Melding}" FontSize="14" Foreground="{DynamicResource MeldingBrush}" TextTrimming="CharacterEllipsis" MaxHeight="40" IsVisible="{Binding HeeftMelding}" ToolTip.Tip="{Binding Melding}"/>
+                    <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Subtitel}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" MaxHeight="18"/>
+                    <TextBlock Text="{Binding Melding}" FontSize="12" Foreground="{DynamicResource MeldingBrush}" TextTrimming="CharacterEllipsis" MaxHeight="36" IsVisible="{Binding HeeftMelding}" ToolTip.Tip="{Binding Melding}"/>
                 </StackPanel>
                 <controls:Sterren VerticalAlignment="Center" Waarde="{Binding Beoordeling, Mode=TwoWay}"/>
             </StackPanel>
@@ -55,7 +57,16 @@
             </Grid>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button Classes="tekst" Classes.aan="{Binding Willekeurig}" Content="Willekeurig" Command="{Binding WisselWillekeurigCommand}" ToolTip.Tip="Willekeurige volgorde"/>
+                <Button Classes="icoon" Classes.aan="{Binding Willekeurig}" Command="{Binding WisselWillekeurigCommand}" ToolTip.Tip="Willekeurige volgorde">
+                    <Path x:CompileBindings="False" Width="16" Height="16" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M10.59,9.17 L5.41,4 L4,5.41 L9.17,10.58 Z M14.5,4 L16.54,6.04 L4,18.59 L5.41,20 L17.96,7.46 L20,9.5 V4 Z M14.83,13.41 L13.42,14.83 L16.55,17.96 L14.5,20 H20 V14.5 L17.96,16.54 Z"/>
+                </Button>
+                <Button Classes="icoon" Command="{Binding StoppenCommand}" ToolTip.Tip="Stoppen">
+                    <Path x:CompileBindings="False" Width="12" Height="12" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M1,1 H13 V13 H1 Z"/>
+                </Button>
                 <Button Classes="tekst" Classes.aan="{Binding Herhaalt}" Content="{Binding HerhaalTeken}" MinWidth="52" Command="{Binding CyclusHerhalenCommand}" ToolTip.Tip="{Binding HerhaalTekst}"/>
                 <Button Classes="icoon" Classes.aan="{Binding Gedempt}" Command="{Binding WisselDempenCommand}" ToolTip.Tip="Geluid dempen">
                     <Path x:CompileBindings="False" Width="14" Height="14" Stretch="Uniform"
