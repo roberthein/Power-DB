@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PowerDB.Views.MeldingVenster"
+        Width="520"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="{DynamicResource PapierBrush}"
+        Foreground="{DynamicResource InktBrush}">
+    <StackPanel Margin="22" Spacing="14">
+        <TextBlock x:Name="Kop" FontSize="26" FontWeight="Bold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Tekst" TextWrapping="Wrap"/>
+        <Button Classes="start"
+                Content="Oké"
+                HorizontalAlignment="Right"
+                Click="Sluiten"
+                IsDefault="True"
+                IsCancel="True"/>
+    </StackPanel>
+</Window>

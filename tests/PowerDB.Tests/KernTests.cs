@@ -56,6 +56,46 @@ public class PadenTests
     }
 }
 
+public class SchijfTests
+{
+    [Fact]
+    public void Uit_pad_noemt_windows_schijf_unc_en_linux_volumes()
+    {
+        var win = Schijven.UitPad(@"D:\Muziek\Jazz\a.mp3");
+        Assert.Equal("D:", win!.Value.Naam);
+        Assert.Equal(@"D:\", win.Value.Wortel);
+
+        var unc = Schijven.UitPad(@"\\nas\muziek\jazz\a.flac");
+        Assert.Equal(@"\\nas\muziek", unc!.Value.Naam);
+        Assert.Equal(@"\\nas\muziek", unc.Value.Wortel);
+
+        var media = Schijven.UitPad("/media/henk/Seagate Backup/Jazz/a.flac");
+        Assert.Equal("Seagate Backup", media!.Value.Naam);
+        Assert.Equal("/media/henk/Seagate Backup", media.Value.Wortel);
+
+        var volumes = Schijven.UitPad("/Volumes/Muziek/a.mp3");
+        Assert.Equal("Muziek", volumes!.Value.Naam);
+        Assert.Equal("/Volumes/Muziek", volumes.Value.Wortel);
+
+        var mnt = Schijven.UitPad("/mnt/NAS/map/a.mp3");
+        Assert.Equal("NAS", mnt!.Value.Naam);
+
+        var run = Schijven.UitPad("/run/media/henk/Elements/a.mp3");
+        Assert.Equal("Elements", run!.Value.Naam);
+        Assert.Equal("/run/media/henk/Elements", run.Value.Wortel);
+    }
+
+    [Fact]
+    public void Melding_noemt_de_ontbrekende_schijf()
+    {
+        var tekst = Schijven.Ontbreekt("Blue in Green", "Seagate Backup", "/media/henk/Seagate Backup");
+        Assert.Contains("Seagate Backup", tekst, StringComparison.Ordinal);
+        Assert.Contains("/media/henk/Seagate Backup", tekst, StringComparison.Ordinal);
+        Assert.Contains("Blue in Green", tekst, StringComparison.Ordinal);
+        Assert.Contains("niet aangesloten", tekst, StringComparison.Ordinal);
+    }
+}
+
 public class BronnenTests
 {
     [Fact]

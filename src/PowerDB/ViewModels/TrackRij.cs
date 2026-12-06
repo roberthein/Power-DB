@@ -37,6 +37,8 @@ public partial class TrackRij : ObservableObject
         SampleRate = track.SampleRate;
         Kanalen = track.Channels;
         BronLabel = track.SourceLabel;
+        SchijfNaam = track.DiskName;
+        SchijfWortel = track.DiskRoot;
         _stil = false;
     }
 
@@ -61,6 +63,8 @@ public partial class TrackRij : ObservableObject
     public int? SampleRate { get; }
     public int? Kanalen { get; }
     public string BronLabel { get; }
+    public string SchijfNaam { get; }
+    public string SchijfWortel { get; }
     public bool? BronOnline { get; private set; }
     public bool Ontbreekt { get; private set; }
 

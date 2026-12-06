@@ -1,21 +1,29 @@
 # Power DB
 
-Power DB is een muziekbibliotheek voor één computer, door Henk Hooijmans. Je wijst mappen aan op een schijf of het netwerk. De bestanden blijven waar ze zijn. Power DB onthoudt de gegevens, het pad, beoordelingen, afspeelbeurten en afspeellijsten.
+Power DB is een database voor de muziek op één computer, door Henk Hooijmans. Je wijst een map of een hele schijf aan. Power DB leest die plek met alle submappen, en de bestanden blijven waar ze zijn. De database onthoudt de gegevens, het pad, beoordelingen, afspeelbeurten en afspeellijsten.
 
-De app is in het Nederlands, met een licht, donker of systeemthema, en de tekstgrootte is instelbaar.
+De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het uiterlijk is zwart-wit met een blauwe tint, ronde hoeken en schaduw.
+
+![Startscherm](docs/start.png)
 
 ## Wat je ermee doet
 
-1. Open de bibliotheek vanaf het startscherm.
-2. Plak een pad (`D:\Muziek`, `\\nas\muziek` of `/Volumes/Muziek`) of kies een map, en klik op Toevoegen. Je kunt ook een map op het venster slepen.
+1. Open de database vanaf het startscherm. Daar zie je meteen hoeveel records, nummers en albums erin staan.
+2. Plak een pad (`D:\Muziek`, `\\nas\muziek` of `/Volumes/Muziek`), kies een map, of kies een schijf. Toevoegen leest alles, ook in submappen. Tijdens het schrijven naar de database blijft het importeerscherm in beeld.
 3. Zoek, sorteer en blader via Nummers, Albums, Artiesten, Genres en Mappen.
-4. Dubbelklik een nummer om het af te spelen zolang de schijf of het netwerk bereikbaar is.
+4. Dubbelklik een nummer om het af te spelen zolang de schijf bereikbaar is. Ontbreekt de schijf, dan noemt een melding de schijf bij naam.
 5. Geef sterren, maak afspeellijsten en bekijk duplicaten. Power DB verwijdert geen muziekbestanden.
-6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de bibliotheek.
+6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de database.
+
+![Nummers](docs/nummers.png)
+
+![Afspeellijsten](docs/afspeellijsten.png)
+
+[Korte rondleiding](docs/rondleiding.mp4)
 
 Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld.
 
-Hoezen worden uit het bestand gelezen zolang het bereikbaar is. Er is geen hoesarchief op schijf. Beoordelingen en afspeellijsten staan alleen in de bibliotheek van Power DB, niet in de muziekbestanden.
+Hoezen worden uit het bestand gelezen zolang het bereikbaar is. Er is geen hoesarchief op schijf. Beoordelingen en afspeellijsten staan alleen in de database van Power DB, niet in de muziekbestanden.
 
 ## Zelf draaien
 
@@ -25,13 +33,13 @@ Je hebt de [.NET 11 SDK](https://dotnet.microsoft.com/download) nodig.
 dotnet run --project src/PowerDB/PowerDB.csproj
 ```
 
-Op Linux moet LibVLC aanwezig zijn (`libvlc`). Op macOS haalt de build de LibVLC-bibliotheken zelf op. De bibliotheek komt op deze computer te staan:
+Op Linux moet LibVLC aanwezig zijn (`libvlc`). Op macOS haalt de build de LibVLC-bestanden zelf op. De database komt op deze computer te staan:
 
-- Windows: `%LocalAppData%\PowerDB\bibliotheek.db`
-- macOS: `~/Library/Application Support/PowerDB/bibliotheek.db`
-- Linux: `~/.local/share/PowerDB/bibliotheek.db`
+- Windows: `%LocalAppData%\PowerDB\database.db`
+- macOS: `~/Library/Application Support/PowerDB/database.db`
+- Linux: `~/.local/share/PowerDB/database.db`
 
-Een bibliotheek verhuist niet mee naar een andere computer. Paden op een Mac zijn andere paden dan op Windows.
+Een oudere `bibliotheek.db` in die map wordt de eerste keer hernoemd naar `database.db`. De database verhuist niet mee naar een andere computer. Paden op een Mac zijn andere paden dan op Windows.
 
 ## Windows-map maken
 
@@ -45,4 +53,4 @@ Dat maakt `dist/windows` met `PowerDB.exe`. Kopieer de hele map naar de Windows-
 
 De map bevat LibVLC van VideoLAN (LGPL) om mp3, wav, flac, m4a, ogg, opus, wma, ape en vergelijkbare bestanden af te spelen.
 
-Dit is alleen gecontroleerd op een Linux-machine: inlezen, zoeken, sorteren, hoezen, beoordelen, afspeellijsten, duplicaten, thema, tekstgrootte en afspelen. Op een echte Windows-pc controleer je nog stationsletters, UNC-paden naar een NAS, het audioapparaat, de schermschaal en de SmartScreen-melding.
+Dit is alleen gecontroleerd op een Linux-machine: inlezen van submappen, het importeerscherm, zoeken, sorteren, hoezen, beoordelen, afspeellijsten, duplicaten, thema, tekstgrootte en afspelen. Op een echte Windows-pc controleer je nog stationsletters, UNC-paden naar een NAS, het audioapparaat, de schermschaal en de SmartScreen-melding.

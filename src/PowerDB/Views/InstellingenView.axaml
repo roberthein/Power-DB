@@ -6,7 +6,7 @@
     <ScrollViewer>
         <StackPanel Margin="8,0,24,24" Spacing="22" MaxWidth="760" HorizontalAlignment="Left">
             <StackPanel Spacing="8">
-                <TextBlock Text="Uiterlijk" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="Uiterlijk" Classes="kop"/>
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <RadioButton GroupName="thema" Content="Licht" IsChecked="{Binding IsLicht}"/>
                     <RadioButton GroupName="thema" Content="Donker" IsChecked="{Binding IsDonker}"/>
@@ -17,13 +17,14 @@
             </StackPanel>
 
             <StackPanel Spacing="8">
-                <TextBlock Text="Mappen" FontSize="18" FontWeight="SemiBold"/>
-                <TextBlock Text="Power DB leest de bestanden op hun plek. Er wordt niets gekopieerd."
+                <TextBlock Text="Mappen" Classes="kop"/>
+                <TextBlock Text="Power DB leest de bestanden op hun plek, inclusief elke submap. Er wordt niets gekopieerd."
                            Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                     <TextBox Text="{Binding Hoofd.PadTekst}" PlaceholderText="D:\Muziek, \\nas\muziek of /Volumes/Muziek"/>
                     <Button Grid.Column="1" Classes="tekst" Content="Bladeren" Command="{Binding Hoofd.BladerenCommand}"/>
-                    <Button Grid.Column="2" Classes="start" Content="Toevoegen" Command="{Binding Hoofd.PadToevoegenCommand}"/>
+                    <Button Grid.Column="2" Classes="tekst" Content="Schijf" Command="{Binding Hoofd.KiesSchijfCommand}"/>
+                    <Button Grid.Column="3" Classes="start" Content="Toevoegen" Command="{Binding Hoofd.PadToevoegenCommand}"/>
                 </Grid>
                 <TextBlock Text="{Binding Hoofd.PadMelding}" Foreground="{DynamicResource MeldingBrush}" TextWrapping="Wrap" IsVisible="{Binding Hoofd.HeeftPadMelding}"/>
                 <ItemsControl ItemsSource="{Binding Bronnen}">
@@ -48,13 +49,13 @@
             </StackPanel>
 
             <StackPanel Spacing="8">
-                <TextBlock Text="Ontbrekend" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="Ontbrekend" Classes="kop"/>
                 <TextBlock Text="{Binding OntbrekendTekst}" TextWrapping="Wrap"/>
                 <Button Classes="tekst" Content="Ontbrekende nummers weghalen" Command="{Binding OntbrekendWegCommand}" HorizontalAlignment="Left"/>
             </StackPanel>
 
             <StackPanel Spacing="8">
-                <TextBlock Text="Problemen bij het lezen" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="Problemen bij het lezen" Classes="kop"/>
                 <TextBlock Text="Geen problemen." Foreground="{DynamicResource ZachtBrush}" IsVisible="{Binding !HeeftProblemen}"/>
                 <ItemsControl ItemsSource="{Binding Problemen}">
                     <ItemsControl.ItemTemplate>
@@ -66,14 +67,17 @@
             </StackPanel>
 
             <StackPanel Spacing="8">
-                <TextBlock Text="Bibliotheek" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="Database" Classes="kop"/>
+                <TextBlock Text="{Binding Hoofd.RecordsTekst}"/>
+                <TextBlock Text="{Binding Hoofd.NummersTekst}"/>
+                <TextBlock Text="{Binding Hoofd.AlbumsTekst}"/>
                 <TextBlock Text="Hoezen worden uit het bestand gelezen zolang het bereikbaar is. Power DB kopieert geen muziek en bewaart geen hoezen." TextWrapping="Wrap"/>
-                <TextBlock Text="Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in deze bibliotheek, niet in de muziekbestanden." TextWrapping="Wrap"/>
+                <TextBlock Text="Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in deze database, niet in de muziekbestanden." TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding DatabaseTekst}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
             </StackPanel>
 
             <StackPanel Spacing="8">
-                <TextBlock Text="Sneltoetsen" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="Sneltoetsen" Classes="kop"/>
                 <TextBlock Text="Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld. Mediatoetsen werken als het toetsenbord ze heeft." TextWrapping="Wrap"/>
             </StackPanel>
 

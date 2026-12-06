@@ -1,11 +1,30 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using PowerDB.Core;
 
 namespace PowerDB.Views;
 
 public static class Dialogen
 {
+    public static async Task Toon(string titel, string tekst)
+    {
+        var eigenaar = Eigenaar();
+        if (eigenaar is null)
+            return;
+        var venster = new MeldingVenster(titel, tekst);
+        await venster.ShowDialog(eigenaar);
+    }
+
+    public static async Task<string?> KiesSchijf(IReadOnlyList<SchijfKeuze> schijven)
+    {
+        var eigenaar = Eigenaar();
+        if (eigenaar is null)
+            return null;
+        var venster = new SchijfVenster(schijven);
+        return await venster.ShowDialog<string?>(eigenaar);
+    }
+
     public static async Task<string?> VraagNaam(string titel, string huidig)
     {
         var eigenaar = Eigenaar();

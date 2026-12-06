@@ -39,7 +39,7 @@ public static class Bronnen
         foreach (var pad in bestaand)
         {
             if (Paden.Overlapt(pad, volledig))
-                return (false, "Deze map overlapt een map die al in de bibliotheek staat.", volledig, "");
+                return (false, "Deze map overlapt een map die al in de database staat.", volledig, "");
         }
 
         return (true, null, volledig, Paden.Label(volledig));

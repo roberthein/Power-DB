@@ -4,7 +4,7 @@
              xmlns:controls="using:PowerDB.Controls"
              x:Class="PowerDB.Views.GroepView"
              x:DataType="vm:GroepPaginaViewModel">
-    <Grid ColumnDefinitions="300,*">
+    <Grid ColumnDefinitions="340,*">
         <Grid Grid.Column="0" RowDefinitions="Auto,*">
             <TextBlock Text="{Binding Uitleg}"
                        TextWrapping="Wrap"

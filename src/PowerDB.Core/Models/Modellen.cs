@@ -64,6 +64,8 @@ public sealed class Track
     public DateTime DateAddedUtc { get; init; }
     public bool Missing { get; init; }
     public string? ReadError { get; init; }
+    public string DiskName { get; init; } = "";
+    public string DiskRoot { get; init; } = "";
     public bool IsAvailable => SourceAvailable == true && !Missing;
 }
 
@@ -75,6 +77,8 @@ public sealed class SourceFolder
     public DateTime AddedUtc { get; init; }
     public DateTime? LastScanUtc { get; init; }
     public bool? Available { get; init; }
+    public string DiskName { get; init; } = "";
+    public string DiskRoot { get; init; } = "";
 }
 
 public sealed class Playlist
@@ -90,5 +94,7 @@ public sealed record ScanIssue(long? SourceId, string FilePath, string Message, 
 public readonly record struct TrackPlek(long Id, string FilePath, bool Missing);
 
 public readonly record struct Vingerafdruk(long Size, string ModifiedUtc, bool HadFout);
+
+public readonly record struct DatabaseTotalen(long Records, long Nummers, long Albums);
 
 public sealed record DuplicateGroep<T>(string Artiest, string Titel, IReadOnlyList<T> Items);

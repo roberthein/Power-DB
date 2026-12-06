@@ -8,7 +8,7 @@
         Background="{DynamicResource PapierBrush}"
         Foreground="{DynamicResource InktBrush}">
     <StackPanel Margin="22" Spacing="14">
-        <TextBlock x:Name="Kop" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Kop" FontSize="26" FontWeight="Bold" TextWrapping="Wrap"/>
         <TextBlock x:Name="Tekst" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="tekst" Content="Annuleren" Click="Annuleer" IsCancel="True"/>

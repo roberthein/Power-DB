@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PowerDB.Core;
 using PowerDB.Services;
+using PowerDB.Views;
 
 namespace PowerDB.ViewModels;
 
@@ -91,6 +92,15 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     [ObservableProperty] public partial string Voortgang { get; set; } = "";
     [ObservableProperty] public partial string ScanMelding { get; set; } = "";
     [ObservableProperty] public partial string Teller { get; set; } = "";
+    [ObservableProperty] public partial string RecordsTekst { get; set; } = "0 records";
+    [ObservableProperty] public partial string NummersTekst { get; set; } = "0 nummers";
+    [ObservableProperty] public partial string AlbumsTekst { get; set; } = "0 albums";
+    [ObservableProperty] public partial string ImportKop { get; set; } = "Importeren in de database";
+    [ObservableProperty] public partial string ImportDetail { get; set; } = "";
+    [ObservableProperty] public partial string ImportBestand { get; set; } = "";
+    [ObservableProperty] public partial double ImportMaximum { get; set; } = 1;
+    [ObservableProperty] public partial double ImportWaarde { get; set; }
+    [ObservableProperty] public partial bool ImportOnbepaald { get; set; } = true;
 
     public bool HeeftPadMelding => PadMelding.Length > 0;
     public bool HeeftScanMelding => ScanMelding.Length > 0;
@@ -142,7 +152,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     }
 
     [RelayCommand]
-    void OpenBibliotheek() => ToonStart = false;
+    void OpenDatabase() => ToonStart = false;
 
     [RelayCommand]
     void GaNaar(string naam)
@@ -182,6 +192,21 @@ public partial class MainViewModel : ObservableObject, ITrackActies
 
     [RelayCommand]
     void StopInlezen() => _scan?.Cancel();
+
+    [RelayCommand]
+    async Task KiesSchijf()
+    {
+        var schijven = await Task.Run(Schijven.Beschikbaar);
+        if (schijven.Count == 0)
+        {
+            PadMelding = "Geen aangesloten schijf gevonden.";
+            return;
+        }
+
+        var pad = await Dialogen.KiesSchijf(schijven);
+        if (!string.IsNullOrWhiteSpace(pad))
+            await VoegPaden([pad]);
+    }
 
     public async Task VoegPaden(IReadOnlyList<string> invoer)
     {
@@ -284,6 +309,12 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             return;
         Bezig = true;
         ScanMelding = "";
+        ImportKop = "Importeren in de database";
+        ImportDetail = "Alle submappen worden doorzocht.";
+        ImportBestand = "";
+        ImportOnbepaald = true;
+        ImportMaximum = 1;
+        ImportWaarde = 0;
         _scan = CancellationTokenSource.CreateLinkedTokenSource(_leven.Token);
         var problemen = 0;
         var meldingen = new List<string>();
@@ -293,12 +324,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             {
                 if (_scan.IsCancellationRequested)
                     break;
-                var voortgang = new Progress<ScanProgress>(p =>
-                {
-                    Voortgang = p.TeLezen <= 0
-                        ? $"{p.Bron}: zoeken…"
-                        : $"{p.Bron}: {Nl.Getal(p.Verwerkt)} van {Nl.Getal(p.TeLezen)}";
-                });
+                var voortgang = new Progress<ScanProgress>(ToonVoortgang);
                 var resultaat = await _scanner.ScanAsync(id, voortgang, _scan.Token);
                 problemen += resultaat.Problemen;
                 if (resultaat.Afgebroken)
@@ -346,6 +372,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             if (generatie != _herlaad)
                 return;
             Staat.Vervang(tracks);
+            ZetTotalen(_db.Totalen());
             PasZoek();
             Afspeellijsten.Ververs();
             Instellingen.Ververs();
@@ -353,6 +380,42 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             Geladen = true;
             Speler.WerkHoesBij();
         });
+    }
+
+    void ToonVoortgang(ScanProgress p)
+    {
+        ImportBestand = p.Huidig;
+        switch (p.Fase)
+        {
+            case ScanFase.Zoeken:
+                ImportKop = "Submappen doorzoeken";
+                ImportDetail = $"{p.Bron}: {Nl.Getal(p.Gevonden)} nummers gevonden, ook in submappen.";
+                ImportOnbepaald = true;
+                break;
+            case ScanFase.Lezen:
+                ImportKop = "Nummers lezen";
+                ImportDetail = $"{p.Bron}: {Nl.Getal(p.Klaar)} van {Nl.Getal(p.Totaal)}";
+                ImportOnbepaald = p.Totaal <= 0;
+                ImportMaximum = Math.Max(p.Totaal, 1);
+                ImportWaarde = p.Klaar;
+                break;
+            default:
+                ImportKop = "Opslaan in de database";
+                ImportDetail = $"{p.Bron}: {Nl.Getal(p.Klaar)} van {Nl.Getal(p.Totaal)} records";
+                ImportOnbepaald = false;
+                ImportMaximum = Math.Max(p.Totaal, 1);
+                ImportWaarde = p.Klaar;
+                break;
+        }
+
+        Voortgang = ImportKop;
+    }
+
+    void ZetTotalen(DatabaseTotalen totalen)
+    {
+        RecordsTekst = Nl.Getal(totalen.Records) + " records";
+        NummersTekst = Nl.Getal(totalen.Nummers) + (totalen.Nummers == 1 ? " nummer" : " nummers");
+        AlbumsTekst = Nl.Getal(totalen.Albums) + (totalen.Albums == 1 ? " album" : " albums");
     }
 
     void PasZoek()

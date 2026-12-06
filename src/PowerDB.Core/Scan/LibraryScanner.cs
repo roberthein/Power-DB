@@ -2,7 +2,14 @@ using System.Collections.Concurrent;
 
 namespace PowerDB.Core;
 
-public sealed record ScanProgress(string Bron, int Gevonden, int Verwerkt, int TeLezen, string HuidigBestand);
+public enum ScanFase
+{
+    Zoeken,
+    Lezen,
+    Opslaan
+}
+
+public sealed record ScanProgress(string Bron, ScanFase Fase, int Gevonden, int Klaar, int Totaal, string Huidig);
 
 public sealed class ScanResult
 {
@@ -26,7 +33,7 @@ public sealed class LibraryScanner
 
     ScanResult Scan(long sourceId, IProgress<ScanProgress>? progress, CancellationToken ct)
     {
-        var bron = _db.Bron(sourceId) ?? throw new InvalidOperationException("Deze map staat niet meer in de bibliotheek.");
+        var bron = _db.Bron(sourceId) ?? throw new InvalidOperationException("Deze map staat niet meer in de database.");
         var bereikbaar = Paden.MapAanwezig(bron.Path, 20_000);
         if (bereikbaar != true)
         {
@@ -36,10 +43,13 @@ public sealed class LibraryScanner
             {
                 NietBereikbaar = true,
                 Melding = bereikbaar is null
-                    ? $"{bron.Label} reageert niet. Er is niets gewijzigd."
-                    : $"{bron.Label} is niet bereikbaar. Er is niets gewijzigd."
+                    ? $"{SchijfTekst(bron)} reageert niet. Er is niets gewijzigd."
+                    : $"{SchijfTekst(bron)} is niet aangesloten. Er is niets gewijzigd."
             };
         }
+
+        var schijf = Schijven.Van(bron.Path);
+        _db.ZetSchijf(sourceId, schijf.Naam, schijf.Wortel);
 
         var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var children = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -47,10 +57,11 @@ public sealed class LibraryScanner
         var teLezen = new List<string>();
         var problemen = new List<ScanIssue>();
         var vingerafdrukken = _db.Vingerafdrukken(sourceId);
+        progress?.Report(new ScanProgress(bron.Label, ScanFase.Zoeken, 0, 0, 0, bron.Path));
 
         try
         {
-            Loop(bron.Path, sourceId, bron.Label, listed, children, seen, teLezen, vingerafdrukken, problemen, progress, ct);
+            Verzamel(bron.Path, sourceId, bron.Label, listed, children, seen, teLezen, vingerafdrukken, problemen, progress, ct);
         }
         catch (OperationCanceledException)
         {
@@ -61,6 +72,8 @@ public sealed class LibraryScanner
         var verwerkt = 0;
         try
         {
+            if (teLezen.Count > 0)
+                progress?.Report(new ScanProgress(bron.Label, ScanFase.Lezen, seen.Count, 0, teLezen.Count, teLezen[0]));
             Parallel.ForEach(
                 teLezen,
                 new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
@@ -78,25 +91,50 @@ public sealed class LibraryScanner
                     }
 
                     var n = Interlocked.Increment(ref verwerkt);
-                    if (n % 20 == 0 || n == teLezen.Count)
-                    {
-                        progress?.Report(new ScanProgress(bron.Label, seen.Count, n, teLezen.Count, Path.GetFileName(pad)));
-                    }
+                    if (n % 10 == 0 || n == teLezen.Count)
+                        progress?.Report(new ScanProgress(bron.Label, ScanFase.Lezen, seen.Count, n, teLezen.Count, pad));
                 });
         }
         catch (OperationCanceledException)
         {
-            _db.UpsertVeel(sourceId, concepten.ToArray());
+            var deel = concepten.ToArray();
+            if (deel.Length > 0)
+            {
+                progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, 0, deel.Length, deel[0].FileName));
+                _db.UpsertVeel(sourceId, deel, CancellationToken.None, (klaar, naam) =>
+                    progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, klaar, deel.Length, naam)));
+            }
+
             return new ScanResult
             {
                 Afgebroken = true,
                 Gevonden = seen.Count,
-                Gelezen = concepten.Count,
-                Melding = "Inlezen gestopt. Al verwerkte bestanden zijn bewaard."
+                Gelezen = deel.Length,
+                Melding = "Inlezen gestopt. Al verwerkte bestanden zijn in de database bewaard."
             };
         }
 
-        _db.UpsertVeel(sourceId, concepten.ToArray());
+        var opTeSlaan = concepten.ToArray();
+        try
+        {
+            if (opTeSlaan.Length > 0)
+            {
+                progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, 0, opTeSlaan.Length, opTeSlaan[0].FileName));
+                _db.UpsertVeel(sourceId, opTeSlaan, ct, (klaar, naam) =>
+                    progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, klaar, opTeSlaan.Length, naam)));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return new ScanResult
+            {
+                Afgebroken = true,
+                Gevonden = seen.Count,
+                Gelezen = opTeSlaan.Length,
+                Melding = "Opslaan gestopt. Wat al in de database stond, blijft bewaard."
+            };
+        }
+
         _db.VervangProblemen(sourceId, problemen);
 
         var wijzigingen = new List<(long Id, bool Missing)>();
@@ -124,8 +162,8 @@ public sealed class LibraryScanner
         };
     }
 
-    static void Loop(
-        string map,
+    static void Verzamel(
+        string start,
         long sourceId,
         string label,
         HashSet<string> listed,
@@ -137,85 +175,143 @@ public sealed class LibraryScanner
         IProgress<ScanProgress>? progress,
         CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
-        var sleutel = Paden.Sleutel(map);
-        if (!listed.Add(sleutel))
-            return;
-
-        string[] entries;
-        try
-        {
-            entries = Directory.GetFileSystemEntries(map);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            listed.Remove(sleutel);
-            problemen.Add(new ScanIssue(sourceId, map, "Map kon niet worden geopend: " + ex.Message, DateTime.UtcNow));
-            return;
-        }
-
-        var kinderen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries)
+        var wachtrij = new Queue<string>();
+        wachtrij.Enqueue(start);
+        while (wachtrij.Count > 0)
         {
             ct.ThrowIfCancellationRequested();
-            FileAttributes kenmerken;
+            var map = wachtrij.Dequeue();
+            string sleutel;
             try
             {
-                kenmerken = File.GetAttributes(entry);
+                sleutel = Paden.Sleutel(map);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException)
+            {
+                problemen.Add(new ScanIssue(sourceId, map, "Map kon niet worden geopend: " + ex.Message, DateTime.UtcNow));
+                continue;
+            }
+
+            if (!listed.Add(sleutel))
+                continue;
+
+            progress?.Report(new ScanProgress(label, ScanFase.Zoeken, seen.Count, 0, 0, sleutel));
+
+            string[] entries;
+            try
+            {
+                entries = Directory.GetFileSystemEntries(sleutel);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                problemen.Add(new ScanIssue(sourceId, entry, "Overgeslagen: " + ex.Message, DateTime.UtcNow));
+                listed.Remove(sleutel);
+                problemen.Add(new ScanIssue(sourceId, sleutel, "Map kon niet worden geopend: " + ex.Message, DateTime.UtcNow));
                 continue;
             }
 
-            if (kenmerken.HasFlag(FileAttributes.ReparsePoint))
-                continue;
-
-            if (kenmerken.HasFlag(FileAttributes.Directory))
+            var kinderen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in entries)
             {
-                var naam = Path.GetFileName(entry);
-                if (SlaMapOver(naam))
+                ct.ThrowIfCancellationRequested();
+                FileAttributes kenmerken;
+                try
+                {
+                    kenmerken = File.GetAttributes(entry);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    problemen.Add(new ScanIssue(sourceId, entry, "Overgeslagen: " + ex.Message, DateTime.UtcNow));
                     continue;
-                kinderen.Add(Paden.Sleutel(entry));
-                continue;
-            }
+                }
 
-            if (!AudioFormats.IsAudio(entry))
-                continue;
+                if (kenmerken.HasFlag(FileAttributes.Directory))
+                {
+                    var doel = entry;
+                    if (kenmerken.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        try
+                        {
+                            var link = Directory.ResolveLinkTarget(entry, returnFinalTarget: true);
+                            if (link is null)
+                                continue;
+                            doel = link.FullName;
+                        }
+                        catch
+                        {
+                            continue;
+                        }
+                    }
 
-            var bestand = Paden.Sleutel(entry);
-            seen.Add(bestand);
-            if (seen.Count % 200 == 0)
-                progress?.Report(new ScanProgress(label, seen.Count, 0, 0, Path.GetFileName(entry)));
+                    string kindSleutel;
+                    try
+                    {
+                        kindSleutel = Paden.Sleutel(doel);
+                    }
+                    catch
+                    {
+                        continue;
+                    }
 
-            try
-            {
-                var info = new FileInfo(entry);
-                var stempel = Paden.Stempel(info.LastWriteTimeUtc);
-                if (vingerafdrukken.TryGetValue(bestand, out var oud)
-                    && oud.Size == info.Length
-                    && oud.ModifiedUtc == stempel
-                    && !oud.HadFout)
+                    var naam = Path.GetFileName(kindSleutel);
+                    if (SlaMapOver(naam) || listed.Contains(kindSleutel))
+                        continue;
+                    kinderen.Add(kindSleutel);
+                    wachtrij.Enqueue(kindSleutel);
                     continue;
-                teLezen.Add(bestand);
+                }
+
+                if (kenmerken.HasFlag(FileAttributes.ReparsePoint) || !AudioFormats.IsAudio(entry))
+                    continue;
+
+                string bestand;
+                try
+                {
+                    bestand = Paden.Sleutel(entry);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                seen.Add(bestand);
+                try
+                {
+                    var info = new FileInfo(entry);
+                    var stempel = Paden.Stempel(info.LastWriteTimeUtc);
+                    if (vingerafdrukken.TryGetValue(bestand, out var oud)
+                        && oud.Size == info.Length
+                        && oud.ModifiedUtc == stempel
+                        && !oud.HadFout)
+                        continue;
+                    teLezen.Add(bestand);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    problemen.Add(new ScanIssue(sourceId, entry, "Overgeslagen: " + ex.Message, DateTime.UtcNow));
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                problemen.Add(new ScanIssue(sourceId, entry, "Overgeslagen: " + ex.Message, DateTime.UtcNow));
-            }
+
+            children[sleutel] = kinderen;
         }
+    }
 
-        children[sleutel] = kinderen;
-        foreach (var kind in kinderen)
-            Loop(kind, sourceId, label, listed, children, seen, teLezen, vingerafdrukken, problemen, progress, ct);
+    static string SchijfTekst(SourceFolder bron)
+    {
+        if (!string.IsNullOrWhiteSpace(bron.DiskName) && !string.IsNullOrWhiteSpace(bron.DiskRoot)
+            && !string.Equals(bron.DiskName, bron.DiskRoot, StringComparison.OrdinalIgnoreCase))
+            return $"{bron.DiskName} ({bron.DiskRoot})";
+        if (!string.IsNullOrWhiteSpace(bron.DiskName))
+            return bron.DiskName;
+        return bron.Label;
     }
 
     static bool SlaMapOver(string naam) =>
-        naam.StartsWith('.')
-        || naam.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
+        naam.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
         || naam.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase)
         || naam.Equals("@eaDir", StringComparison.OrdinalIgnoreCase)
         || naam.Equals("#recycle", StringComparison.OrdinalIgnoreCase)
-        || naam.Equals("node_modules", StringComparison.OrdinalIgnoreCase);
+        || naam.Equals("node_modules", StringComparison.OrdinalIgnoreCase)
+        || naam.Equals(".git", StringComparison.OrdinalIgnoreCase)
+        || naam.Equals(".Trash", StringComparison.OrdinalIgnoreCase)
+        || naam.Equals(".Trashes", StringComparison.OrdinalIgnoreCase);
 }

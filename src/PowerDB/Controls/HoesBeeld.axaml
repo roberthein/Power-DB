@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PowerDB.Controls.HoesBeeld"
              x:Name="Wortel">
-    <Border x:Name="Kader" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource ZijdeBrush}">
+    <Border x:Name="Kader" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource ZijdeBrush}" BoxShadow="0 6 16 0 #22000000">
         <Grid>
             <TextBlock x:Name="LetterBlok"
                        HorizontalAlignment="Center"

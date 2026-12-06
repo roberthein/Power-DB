@@ -59,6 +59,52 @@ public class BibliotheekTests : IDisposable
     }
 
     [Fact]
+    public async Task Scan_neemt_elke_submap_mee_en_telt_de_database()
+    {
+        var wortel = Path.Combine(_map, "schijf");
+        var diep = Path.Combine(wortel, "Artiest", "Album", "cd2");
+        Directory.CreateDirectory(diep);
+        Directory.CreateDirectory(Path.Combine(wortel, "Artiest", "Leeg"));
+        var top = Path.Combine(wortel, "top.wav");
+        var mid = Path.Combine(wortel, "Artiest", "mid.wav");
+        var onder = Path.Combine(diep, "onder.wav");
+        Wav.Schrijf(top);
+        Wav.Schrijf(mid);
+        Wav.Schrijf(onder);
+        Wav.Tag(top, "Top", "Ada", "Eerste", "Jazz", 2020, 1);
+        Wav.Tag(mid, "Midden", "Ada", "Tweede", "Jazz", 2021, 1);
+        Wav.Tag(onder, "Onder", "Ben", "Derde", "Pop", 2022, 1);
+
+        using var db = new LibraryDatabase(Path.Combine(_map, "diep.db"));
+        var bronId = db.VoegBron(Paden.Sleutel(wortel), "schijf");
+        var voortgang = new SyncVoortgang();
+        var resultaat = await new LibraryScanner(db).ScanAsync(bronId, voortgang, CancellationToken.None);
+
+        Assert.Equal(3, resultaat.Gevonden);
+        Assert.Equal(3, db.AlleTracks().Count);
+        Assert.Contains(db.AlleTracks(), t => t.Title == "Onder" && t.FolderPath.Contains("cd2", StringComparison.Ordinal));
+        Assert.Contains(ScanFase.Zoeken, voortgang.Fases);
+        Assert.Contains(ScanFase.Opslaan, voortgang.Fases);
+        var totalen = db.Totalen();
+        Assert.Equal(3, totalen.Nummers);
+        Assert.Equal(3, totalen.Albums);
+        Assert.True(totalen.Records > totalen.Nummers);
+        var bron = db.Bron(bronId)!;
+        Assert.False(string.IsNullOrWhiteSpace(bron.DiskName));
+        Assert.False(string.IsNullOrWhiteSpace(bron.DiskRoot));
+    }
+
+    [Fact]
+    public void Bron_onthoudt_de_schijf_uit_het_pad()
+    {
+        using var db = new LibraryDatabase(Path.Combine(_map, "schijf.db"));
+        var id = db.VoegBron("/media/henk/Seagate Backup/Jazz", "Jazz");
+        var bron = db.Bron(id)!;
+        Assert.Equal("Seagate Backup", bron.DiskName);
+        Assert.Equal("/media/henk/Seagate Backup", bron.DiskRoot);
+    }
+
+    [Fact]
     public async Task Afspeellijst_houdt_volgorde_en_bron_verdwijnt_zonder_bestanden()
     {
         var muziek = Path.Combine(_map, "lijst");
@@ -110,6 +156,12 @@ public class BibliotheekTests : IDisposable
         File.Delete(pad);
         Assert.Null(HoesLezer.Probeer(pad));
     }
+}
+
+sealed class SyncVoortgang : IProgress<ScanProgress>
+{
+    public List<ScanFase> Fases { get; } = [];
+    public void Report(ScanProgress value) => Fases.Add(value.Fase);
 }
 
 static class Wav

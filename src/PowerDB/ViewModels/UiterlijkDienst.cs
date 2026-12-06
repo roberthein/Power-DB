@@ -15,9 +15,9 @@ public partial class UiterlijkDienst : ObservableObject
     public void PasTekst(int procent)
     {
         var schaal = Math.Clamp(procent, Voorkeuren.TekstMin, Voorkeuren.TekstMax) / 100d;
-        Lettergrootte = 14 * schaal;
-        Titelgrootte = 64 * schaal;
-        Subgrootte = 22 * schaal;
+        Lettergrootte = 17 * schaal;
+        Titelgrootte = 84 * schaal;
+        Subgrootte = 28 * schaal;
     }
 
     public void PasThema(string thema)

@@ -13,8 +13,8 @@
                     Margin="24"
                     Spacing="8">
             <TextBlock Text="Nog geen muziek in Power DB"
-                       FontSize="22"
-                       FontWeight="SemiBold"
+                       FontSize="32"
+                       FontWeight="Bold"
                        HorizontalAlignment="Center"
                        TextAlignment="Center"/>
             <TextBlock Text="Voeg links een map toe, of plak een pad naar een schijf of netwerkmap. De bestanden blijven waar ze zijn."

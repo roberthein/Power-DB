@@ -102,7 +102,7 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
             return;
         var ok = await Dialogen.Bevestig(
             "Afspeellijst verwijderen",
-            $"„{Geselecteerd.Naam}” wordt verwijderd. De nummers blijven in de bibliotheek.",
+            $"„{Geselecteerd.Naam}” wordt verwijderd. De nummers blijven in de database.",
             "Verwijderen");
         if (!ok)
             return;

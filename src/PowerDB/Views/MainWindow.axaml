@@ -6,28 +6,35 @@
         x:DataType="vm:MainViewModel"
         Title="{Binding Speler.VensterTitel}"
         Icon="/Assets/icoon.png"
-        MinWidth="960"
-        MinHeight="640"
+        MinWidth="1100"
+        MinHeight="720"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource PapierBrush}"
+        Background="{DynamicResource DoekBrush}"
         Foreground="{DynamicResource InktBrush}"
-        FontSize="{Binding Uiterlijk.Lettergrootte}">
+        FontSize="{Binding Uiterlijk.Lettergrootte}"
+        FontWeight="SemiBold">
     <Panel>
-        <Grid ColumnDefinitions="228,*" RowDefinitions="*,Auto">
-            <Border Background="{DynamicResource ZijdeBrush}"
-                    BorderBrush="{DynamicResource LijnBrush}"
-                    BorderThickness="0,0,1,0"
-                    Padding="12,14">
+        <Grid Margin="18" ColumnDefinitions="292,*" RowDefinitions="*,Auto">
+            <Border Classes="kaart"
+                    Background="{DynamicResource ZijpaneelBrush}"
+                    BorderBrush="#222222"
+                    Padding="16,18"
+                    Margin="0,0,16,0">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="6,2,6,18">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Image Source="/Assets/icoon.png" Width="28" Height="28"/>
-                            <TextBlock Text="Power DB" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="8,4,8,20">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Image Source="/Assets/icoon.png" Width="36" Height="36"/>
+                            <TextBlock Text="Power DB" FontWeight="Bold" FontSize="22" VerticalAlignment="Center" Foreground="White"/>
                         </StackPanel>
-                        <TextBlock Text="door Henk Hooijmans" FontSize="12" Margin="36,0,0,0" Foreground="{DynamicResource ZachtBrush}"/>
+                        <TextBlock Text="door Henk Hooijmans" FontSize="14" Margin="46,0,0,0" Foreground="{DynamicResource ZijZachtBrush}"/>
+                        <WrapPanel Margin="4,12,4,0">
+                            <TextBlock Text="{Binding RecordsTekst}" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" Margin="0,0,12,4"/>
+                            <TextBlock Text="{Binding NummersTekst}" Foreground="White" Margin="0,0,12,4"/>
+                            <TextBlock Text="{Binding AlbumsTekst}" Foreground="White" Margin="0,0,0,4"/>
+                        </WrapPanel>
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="4,12,4,4">
-                        <TextBox Text="{Binding PadTekst}" PlaceholderText="D:\Muziek of \\nas\muziek"/>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="4,12,4,4">
+                        <TextBox Text="{Binding PadTekst}" PlaceholderText="Map of schijf"/>
                         <TextBlock Text="{Binding PadMelding}"
                                    Foreground="{DynamicResource MeldingBrush}"
                                    TextWrapping="Wrap"
@@ -39,13 +46,20 @@
                                 Command="{Binding PadToevoegenCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
-                                Padding="10,8"/>
-                        <Button Classes="tekst"
-                                Content="Bladeren"
-                                Command="{Binding BladerenCommand}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                Padding="10,8"/>
+                                Padding="12,10"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Classes="zijtekst"
+                                    Content="Bladeren"
+                                    Command="{Binding BladerenCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Classes="zijtekst"
+                                    Content="Schijf"
+                                    Command="{Binding KiesSchijfCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"/>
+                        </Grid>
                     </StackPanel>
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="2">
@@ -62,19 +76,16 @@
                 </DockPanel>
             </Border>
 
-            <Grid Grid.Column="1" Margin="20,16,20,8" RowDefinitions="Auto,Auto,*">
-                <Grid ColumnDefinitions="*,260">
+            <Border Grid.Column="1" Classes="kaart" Padding="26,20,22,12">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid ColumnDefinitions="*,280">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Kop}" FontSize="22" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Teller}" Foreground="{DynamicResource ZachtBrush}" FontSize="12" IsVisible="{Binding HeeftTeller}"/>
+                        <TextBlock Text="{Binding Kop}" FontSize="34" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding Teller}" Foreground="{DynamicResource ZachtBrush}" FontSize="15" IsVisible="{Binding HeeftTeller}"/>
                     </StackPanel>
                     <TextBox x:Name="ZoekVeld" Grid.Column="1" Text="{Binding Zoek}" PlaceholderText="Zoeken" IsVisible="{Binding !IsInstellingen}" VerticalAlignment="Center"/>
                 </Grid>
                 <StackPanel Grid.Row="1" Spacing="4" Margin="0,10,0,8">
-                    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Bezig}">
-                        <TextBlock Text="{Binding Voortgang}" VerticalAlignment="Center"/>
-                        <Button Classes="tekst" Content="Stoppen" Command="{Binding StopInlezenCommand}"/>
-                    </StackPanel>
                     <TextBlock Text="{Binding ScanMelding}"
                                Foreground="{DynamicResource MeldingBrush}"
                                TextWrapping="Wrap"
@@ -90,16 +101,48 @@
                     <Panel IsVisible="{Binding IsDuplicaten}"><views:GroepView DataContext="{Binding Duplicaten}"/></Panel>
                     <Panel IsVisible="{Binding IsInstellingen}"><views:InstellingenView DataContext="{Binding Instellingen}"/></Panel>
                     <Border Background="{DynamicResource PapierBrush}" IsVisible="{Binding !Geladen}">
-                        <TextBlock Text="Bibliotheek laden…"
+                        <TextBlock Text="Database laden…"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource ZachtBrush}"/>
                     </Border>
                 </Panel>
             </Grid>
+            </Border>
 
-            <views:SpelerBalk Grid.Row="1" Grid.ColumnSpan="2" DataContext="{Binding Speler}"/>
+            <views:SpelerBalk Grid.Row="1" Grid.ColumnSpan="2" Margin="0,16,0,0" DataContext="{Binding Speler}"/>
         </Grid>
         <views:StartScherm IsVisible="{Binding ToonStart}"/>
+        <Panel IsVisible="{Binding Bezig}" Background="#C012110F">
+            <Border HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Width="520"
+                    Padding="36"
+                    CornerRadius="28"
+                    BoxShadow="0 24 60 0 #66000000"
+                    Background="{DynamicResource PapierBrush}"
+                    BorderBrush="{DynamicResource LijnBrush}"
+                    BorderThickness="1">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="Importeren" FontSize="34" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding ImportKop}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock Text="{Binding ImportDetail}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
+                    <ProgressBar Minimum="0"
+                                 Maximum="{Binding ImportMaximum}"
+                                 Value="{Binding ImportWaarde}"
+                                 IsIndeterminate="{Binding ImportOnbepaald}"
+                                 Height="8"/>
+                    <TextBlock Text="{Binding ImportBestand}"
+                               TextWrapping="Wrap"
+                               MaxHeight="54"
+                               FontSize="12"
+                               Foreground="{DynamicResource ZachtBrush}"/>
+                    <Button Classes="tekst"
+                            Content="Stoppen"
+                            Command="{Binding StopInlezenCommand}"
+                            HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+        </Panel>
     </Panel>
 </Window>

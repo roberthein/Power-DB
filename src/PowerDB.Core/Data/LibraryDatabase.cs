@@ -43,22 +43,25 @@ public sealed class LibraryDatabase : IDisposable
 
     public long VoegBron(string pad, string label)
     {
+        var schijf = Schijven.Van(pad);
         lock (_poort)
         {
             using var cmd = Opdracht("""
-                INSERT INTO sources(path, label, added_utc)
-                VALUES ($pad, $label, $toegevoegd);
+                INSERT INTO sources(path, label, added_utc, disk_name, disk_root)
+                VALUES ($pad, $label, $toegevoegd, $schijf, $wortel);
                 """);
             cmd.Parameters.AddWithValue("$pad", pad);
             cmd.Parameters.AddWithValue("$label", label);
             cmd.Parameters.AddWithValue("$toegevoegd", Tijd(DateTime.UtcNow));
+            cmd.Parameters.AddWithValue("$schijf", schijf.Naam);
+            cmd.Parameters.AddWithValue("$wortel", schijf.Wortel);
             try
             {
                 cmd.ExecuteNonQuery();
             }
             catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
             {
-                throw new InvalidOperationException("Deze map staat al in de bibliotheek.");
+                throw new InvalidOperationException("Deze map staat al in de database.");
             }
 
             return LaatsteId();
@@ -91,7 +94,7 @@ public sealed class LibraryDatabase : IDisposable
         lock (_poort)
         {
             using var cmd = Opdracht("""
-                SELECT id, path, label, added_utc, last_scan_utc, available
+                SELECT id, path, label, added_utc, last_scan_utc, available, disk_name, disk_root
                 FROM sources
                 ORDER BY label, path
                 """);
@@ -111,6 +114,39 @@ public sealed class LibraryDatabase : IDisposable
             cmd.Parameters.AddWithValue("$ok", beschikbaar ? 1 : 0);
             cmd.Parameters.AddWithValue("$id", id);
             cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void ZetSchijf(long id, string naam, string wortel)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("UPDATE sources SET disk_name = $n, disk_root = $w WHERE id = $id");
+            cmd.Parameters.AddWithValue("$n", naam);
+            cmd.Parameters.AddWithValue("$w", wortel);
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public DatabaseTotalen Totalen()
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("""
+                SELECT
+                    (SELECT COUNT(*) FROM tracks)
+                  + (SELECT COUNT(*) FROM sources)
+                  + (SELECT COUNT(*) FROM playlists)
+                  + (SELECT COUNT(*) FROM playlist_tracks)
+                  + (SELECT COUNT(*) FROM settings)
+                  + (SELECT COUNT(*) FROM scan_issues),
+                    (SELECT COUNT(*) FROM tracks),
+                    (SELECT COUNT(DISTINCT album) FROM tracks WHERE album <> '')
+                """);
+            using var lezer = cmd.ExecuteReader();
+            lezer.Read();
+            return new DatabaseTotalen(lezer.GetInt64(0), lezer.GetInt64(1), lezer.GetInt64(2));
         }
     }
 
@@ -163,16 +199,21 @@ public sealed class LibraryDatabase : IDisposable
         }
     }
 
-    public void UpsertVeel(long sourceId, IReadOnlyList<TrackDraft> concepten)
+    public void UpsertVeel(long sourceId, IReadOnlyList<TrackDraft> concepten, CancellationToken ct, Action<int, string>? voortgang)
     {
-        if (concepten.Count == 0)
-            return;
-        lock (_poort)
-            Transactie(() =>
-            {
-                foreach (var concept in concepten)
-                    UpsertBinnen(sourceId, concept);
-            });
+        const int blokGrootte = 40;
+        for (var start = 0; start < concepten.Count; start += blokGrootte)
+        {
+            ct.ThrowIfCancellationRequested();
+            var eind = Math.Min(start + blokGrootte, concepten.Count);
+            lock (_poort)
+                Transactie(() =>
+                {
+                    for (var i = start; i < eind; i++)
+                        UpsertBinnen(sourceId, concepten[i]);
+                });
+            voortgang?.Invoke(eind, concepten[eind - 1].FileName);
+        }
     }
 
     public void ZetOntbreekt(IReadOnlyList<(long Id, bool Missing)> rijen)
@@ -579,7 +620,7 @@ public sealed class LibraryDatabase : IDisposable
             t.duration_ms, t.bitrate, t.sample_rate, t.channels,
             t.title, t.artist, t.album_artist, t.album, t.genre, t.year, t.track_number, t.disc_number,
             t.composer, t.comment, t.rating, t.play_count, t.last_played_utc, t.date_added_utc,
-            t.missing, t.read_error
+            t.missing, t.read_error, s.disk_name, s.disk_root
         FROM tracks t
         JOIN sources s ON s.id = t.source_id
         """;
@@ -588,8 +629,19 @@ public sealed class LibraryDatabase : IDisposable
     {
         using var versieCmd = Opdracht("PRAGMA user_version");
         var versie = Convert.ToInt32(versieCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (versie >= 1)
+        if (versie >= 2)
             return;
+
+        if (versie == 1)
+        {
+            using var alter = Opdracht("""
+                ALTER TABLE sources ADD COLUMN disk_name TEXT NOT NULL DEFAULT '';
+                ALTER TABLE sources ADD COLUMN disk_root TEXT NOT NULL DEFAULT '';
+                PRAGMA user_version = 2;
+                """);
+            alter.ExecuteNonQuery();
+            return;
+        }
 
         using var cmd = Opdracht("""
             CREATE TABLE sources (
@@ -598,7 +650,9 @@ public sealed class LibraryDatabase : IDisposable
                 label TEXT NOT NULL,
                 added_utc TEXT NOT NULL,
                 last_scan_utc TEXT,
-                available INTEGER
+                available INTEGER,
+                disk_name TEXT NOT NULL DEFAULT '',
+                disk_root TEXT NOT NULL DEFAULT ''
             );
 
             CREATE TABLE tracks (
@@ -663,7 +717,7 @@ public sealed class LibraryDatabase : IDisposable
                 created_utc TEXT NOT NULL
             );
 
-            PRAGMA user_version = 1;
+            PRAGMA user_version = 2;
             """);
         cmd.ExecuteNonQuery();
     }
@@ -748,7 +802,9 @@ public sealed class LibraryDatabase : IDisposable
         Label = lezer.GetString(2),
         AddedUtc = ParseTijd(lezer.GetString(3)),
         LastScanUtc = lezer.IsDBNull(4) ? null : ParseTijd(lezer.GetString(4)),
-        Available = lezer.IsDBNull(5) ? null : lezer.GetInt64(5) != 0
+        Available = lezer.IsDBNull(5) ? null : lezer.GetInt64(5) != 0,
+        DiskName = lezer.FieldCount > 6 && !lezer.IsDBNull(6) ? lezer.GetString(6) : "",
+        DiskRoot = lezer.FieldCount > 7 && !lezer.IsDBNull(7) ? lezer.GetString(7) : ""
     };
 
     static Track LeesTrack(SqliteDataReader lezer) => new()
@@ -783,8 +839,19 @@ public sealed class LibraryDatabase : IDisposable
         LastPlayedUtc = lezer.IsDBNull(27) ? null : ParseTijd(lezer.GetString(27)),
         DateAddedUtc = ParseTijd(lezer.GetString(28)),
         Missing = lezer.GetInt64(29) != 0,
-        ReadError = lezer.IsDBNull(30) ? null : lezer.GetString(30)
+        ReadError = lezer.IsDBNull(30) ? null : lezer.GetString(30),
+        DiskName = SchijfVeld(lezer, 31, lezer.GetString(2)),
+        DiskRoot = SchijfVeld(lezer, 32, lezer.GetString(2), wortel: true)
     };
+
+    static string SchijfVeld(SqliteDataReader lezer, int index, string bronPad, bool wortel = false)
+    {
+        var waarde = lezer.FieldCount > index && !lezer.IsDBNull(index) ? lezer.GetString(index) : "";
+        if (!string.IsNullOrWhiteSpace(waarde))
+            return waarde;
+        var afgeleid = Schijven.Van(bronPad);
+        return wortel ? afgeleid.Wortel : afgeleid.Naam;
+    }
 
     static string Tijd(DateTime utc) =>
         utc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);

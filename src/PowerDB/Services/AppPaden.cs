@@ -17,5 +17,24 @@ public static class AppPaden
         return map;
     }
 
-    public static string DatabasePad() => Path.Combine(GegevensMap(), "bibliotheek.db");
+    public static string DatabasePad()
+    {
+        var map = GegevensMap();
+        var nieuw = Path.Combine(map, "database.db");
+        var oud = Path.Combine(map, "bibliotheek.db");
+        if (!File.Exists(nieuw) && File.Exists(oud))
+        {
+            File.Move(oud, nieuw);
+            Verplaats(oud + "-wal", nieuw + "-wal");
+            Verplaats(oud + "-shm", nieuw + "-shm");
+        }
+
+        return nieuw;
+    }
+
+    static void Verplaats(string van, string naar)
+    {
+        if (File.Exists(van) && !File.Exists(naar))
+            File.Move(van, naar);
+    }
 }

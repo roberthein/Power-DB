@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PowerDB.Core;
 using PowerDB.Services;
+using PowerDB.Views;
 
 namespace PowerDB.ViewModels;
 
@@ -77,6 +78,7 @@ public partial class SpelerViewModel : ObservableObject
     bool _klaar;
     bool _onderdruk = true;
     bool _wissel;
+    bool _alert;
 
     public SpelerViewModel(
         LibVlcAfspeler engine,
@@ -142,7 +144,7 @@ public partial class SpelerViewModel : ObservableObject
         get
         {
             if (Huidig is null)
-                return MotorFout.Length > 0 ? MotorFout : "Kies een nummer in de bibliotheek";
+                return MotorFout.Length > 0 ? MotorFout : "Kies een nummer in de database";
             return string.Join(" · ", new[] { Huidig.Artiest, Huidig.Album, Huidig.JaarTekst, Huidig.Techniek }
                 .Where(deel => !string.IsNullOrWhiteSpace(deel)));
         }
@@ -232,16 +234,16 @@ public partial class SpelerViewModel : ObservableObject
 
     public async Task Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start)
     {
-        if (!start.Beschikbaar)
+        if (start.BronOnline == false)
         {
-            Melding = NietBeschikbaar(start);
+            await MeldSchijf(start);
             return;
         }
 
         var ids = zichtbaar.Select(r => r.Id).ToList();
         var index = Math.Max(0, ids.IndexOf(start.Id));
         _wachtrij.Play(ids, index);
-        await GaNaar(_wachtrij.Current, tellen: true);
+        await GaNaar(_wachtrij.Current, tellen: true, alert: true);
         BouwWachtrij();
     }
 
@@ -261,7 +263,7 @@ public partial class SpelerViewModel : ObservableObject
 
     public async Task SpringNaar(int index)
     {
-        await GaNaar(_wachtrij.Jump(index), tellen: true);
+        await GaNaar(_wachtrij.Jump(index), tellen: true, alert: true);
         BouwWachtrij();
     }
 
@@ -272,7 +274,7 @@ public partial class SpelerViewModel : ObservableObject
         if (_wachtrij.Count == 0)
             Stoppen();
         else if (huidige)
-            _ = GaNaar(id, tellen: true);
+            _ = GaNaar(id, tellen: true, alert: true);
         BouwWachtrij();
     }
 
@@ -283,7 +285,7 @@ public partial class SpelerViewModel : ObservableObject
     {
         if (Huidig is null)
         {
-            await GaNaar(_wachtrij.StartOrResume(), tellen: true);
+            await GaNaar(_wachtrij.StartOrResume(), tellen: true, alert: true);
             BouwWachtrij();
             return;
         }
@@ -311,7 +313,7 @@ public partial class SpelerViewModel : ObservableObject
             return;
         }
 
-        await GaNaar(_wachtrij.Previous(), tellen: true);
+        await GaNaar(_wachtrij.Previous(), tellen: true, alert: true);
         BouwWachtrij();
     }
 
@@ -428,8 +430,16 @@ public partial class SpelerViewModel : ObservableObject
                     return;
                 }
 
-                if (await GaNaar(id, tellen: true))
+                var uitkomst = await GaNaar(id, tellen: true, alert: poging == 0);
+                if (uitkomst == SpeelUitkomst.Ok)
                 {
+                    BouwWachtrij();
+                    return;
+                }
+
+                if (uitkomst == SpeelUitkomst.Schijf)
+                {
+                    Stoppen();
                     BouwWachtrij();
                     return;
                 }
@@ -443,34 +453,31 @@ public partial class SpelerViewModel : ObservableObject
         }
     }
 
-    async Task<bool> GaNaar(long? id, bool tellen)
+    async Task<SpeelUitkomst> GaNaar(long? id, bool tellen, bool alert)
     {
         if (id is null)
-            return false;
+            return SpeelUitkomst.Geen;
         var rij = _staat.Zoek(id.Value);
         if (rij is null)
-            return false;
-        if (!rij.Beschikbaar)
-        {
-            Melding = NietBeschikbaar(rij);
-            return false;
-        }
+            return SpeelUitkomst.Geen;
+        if (rij.BronOnline == false)
+            return await MeldSchijfUitkomst(rij, alert);
 
         var bestaat = await Task.Run(() => Paden.BestandAanwezig(rij.Pad, 2500));
         if (bestaat != true)
         {
             if (bestaat == false)
                 _staat.ZetOntbreekt(rij.Id, true);
-            Melding = bestaat is null
-                ? "Het pad reageert niet. Controleer of de schijf of het netwerk is aangesloten."
-                : NietBeschikbaar(rij);
-            return false;
+            if (SchijfWeg(rij) || bestaat is null)
+                return await MeldSchijfUitkomst(rij, alert);
+            Melding = $"Dit bestand staat niet meer op {SchijfWeergave(rij)}.";
+            return SpeelUitkomst.Bestand;
         }
 
         if (!_engine.Beschikbaar)
         {
             Melding = MotorFout;
-            return false;
+            return SpeelUitkomst.Motor;
         }
 
         try
@@ -483,7 +490,7 @@ public partial class SpelerViewModel : ObservableObject
         catch (Exception ex)
         {
             Melding = "Afspelen lukt niet. " + ex.Message;
-            return false;
+            return SpeelUitkomst.Motor;
         }
 
         if (Huidig is not null)
@@ -498,15 +505,60 @@ public partial class SpelerViewModel : ObservableObject
 
         Melding = "";
         Speelt = true;
-        return true;
+        return SpeelUitkomst.Ok;
+    }
+
+    async Task<SpeelUitkomst> MeldSchijfUitkomst(TrackRij rij, bool alert)
+    {
+        if (alert)
+            await MeldSchijf(rij);
+        else
+            Melding = Schijven.Ontbreekt(rij.Titel, rij.SchijfNaam, rij.SchijfWortel);
+        return SpeelUitkomst.Schijf;
+    }
+
+    async Task MeldSchijf(TrackRij rij)
+    {
+        var tekst = Schijven.Ontbreekt(rij.Titel, rij.SchijfNaam, rij.SchijfWortel);
+        Melding = tekst;
+        if (_alert)
+            return;
+        _alert = true;
+        try
+        {
+            await Dialogen.Toon("Schijf niet aangesloten", tekst);
+        }
+        finally
+        {
+            _alert = false;
+        }
+    }
+
+    static bool SchijfWeg(TrackRij rij)
+    {
+        var wortel = string.IsNullOrWhiteSpace(rij.SchijfWortel) ? rij.Pad : rij.SchijfWortel;
+        return Paden.MapAanwezig(wortel, 2000) == false;
+    }
+
+    static string SchijfWeergave(TrackRij rij)
+    {
+        if (!string.IsNullOrWhiteSpace(rij.SchijfNaam) && !string.IsNullOrWhiteSpace(rij.SchijfWortel)
+            && !string.Equals(rij.SchijfNaam, rij.SchijfWortel, StringComparison.OrdinalIgnoreCase))
+            return $"{rij.SchijfNaam} ({rij.SchijfWortel})";
+        if (!string.IsNullOrWhiteSpace(rij.SchijfNaam))
+            return rij.SchijfNaam;
+        return string.IsNullOrWhiteSpace(rij.SchijfWortel) ? rij.BronLabel : rij.SchijfWortel;
     }
 
     void OpTrack(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TrackRij.Beschikbaar) && Huidig is { Beschikbaar: false })
+        if (e.PropertyName == nameof(TrackRij.Beschikbaar) && Huidig is { Beschikbaar: false } rij)
         {
             Stoppen();
-            Melding = "De schijf of het netwerk is niet meer bereikbaar.";
+            if (rij.BronOnline == false)
+                _ = MeldSchijf(rij);
+            else
+                Melding = $"„{rij.Titel}” is niet meer bereikbaar op {SchijfWeergave(rij)}.";
         }
 
         if (e.PropertyName is nameof(TrackRij.Beschikbaar) or nameof(TrackRij.Beoordeling))
@@ -619,17 +671,21 @@ public partial class SpelerViewModel : ObservableObject
             ? (hz / 1000d).ToString("0.#", Nl.Cultuur) + "k"
             : ((int)hz).ToString(Nl.Cultuur);
 
-    static string NietBeschikbaar(TrackRij rij) =>
-        rij.BronOnline == false
-            ? "Dit nummer staat op een schijf of netwerk dat niet is aangesloten."
-            : "Dit bestand is niet beschikbaar.";
-
     static RepeatMode NaarRepeat(string waarde) => waarde switch
     {
         "een" => RepeatMode.One,
         "alles" => RepeatMode.All,
         _ => RepeatMode.Off
     };
+}
+
+enum SpeelUitkomst
+{
+    Geen,
+    Ok,
+    Schijf,
+    Bestand,
+    Motor
 }
 
 public sealed class WachtrijRegel

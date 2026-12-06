@@ -10,18 +10,16 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </UserControl.Styles>
-    <Border Background="{DynamicResource ZijdeBrush}"
-            BorderBrush="{DynamicResource LijnBrush}"
-            BorderThickness="0,1,0,0"
-            Padding="16,10"
-            MaxHeight="132">
+    <Border Classes="kaart"
+            Padding="18,12"
+            MaxHeight="168">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <controls:HoesBeeld Width="56" Height="56" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Hoek="8"/>
-                <StackPanel VerticalAlignment="Center" MaxWidth="340" Spacing="2">
-                    <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Subtitel}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" MaxHeight="18"/>
-                    <TextBlock Text="{Binding Melding}" FontSize="12" Foreground="{DynamicResource MeldingBrush}" TextTrimming="CharacterEllipsis" MaxHeight="18" IsVisible="{Binding HeeftMelding}" ToolTip.Tip="{Binding Melding}"/>
+                <controls:HoesBeeld Width="68" Height="68" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Hoek="16"/>
+                <StackPanel VerticalAlignment="Center" MaxWidth="360" Spacing="2">
+                    <TextBlock Text="{Binding Titel}" FontWeight="Bold" FontSize="18" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Subtitel}" FontSize="14" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" MaxHeight="22"/>
+                    <TextBlock Text="{Binding Melding}" FontSize="14" Foreground="{DynamicResource MeldingBrush}" TextTrimming="CharacterEllipsis" MaxHeight="40" IsVisible="{Binding HeeftMelding}" ToolTip.Tip="{Binding Melding}"/>
                 </StackPanel>
                 <controls:Sterren VerticalAlignment="Center" Waarde="{Binding Beoordeling, Mode=TwoWay}"/>
             </StackPanel>
@@ -33,7 +31,7 @@
                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                               Data="M2,1 H5 V13 H2 Z M14,1 L6,7 L14,13 Z"/>
                     </Button>
-                    <Button Classes="icoon" Width="42" Height="42" Command="{Binding WisselAfspelenCommand}" ToolTip.Tip="Afspelen of pauzeren">
+                    <Button Classes="icoon speel" Command="{Binding WisselAfspelenCommand}" ToolTip.Tip="Afspelen of pauzeren">
                         <Panel>
                             <Path x:CompileBindings="False" IsVisible="{Binding !Speelt}" Width="16" Height="16" Stretch="Uniform"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"

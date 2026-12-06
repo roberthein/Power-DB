@@ -130,7 +130,7 @@ public partial class InstellingenViewModel : ObservableObject
     async Task VerwijderBron(long id, string label)
     {
         var ok = await Dialogen.Bevestig(
-            "Map uit de bibliotheek halen",
+            "Map uit de database halen",
             $"„{label}” verdwijnt uit Power DB. De muziekbestanden blijven op hun plaats staan.",
             "Weghalen");
         if (!ok)

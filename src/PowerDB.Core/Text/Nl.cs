@@ -10,6 +10,8 @@ public static class Nl
 
     public static string Getal(int n) => n.ToString("N0", Cultuur);
 
+    public static string Getal(long n) => n.ToString("N0", Cultuur);
+
     public static string Aantal(int n, string enkel, string meer) =>
         n == 1 ? "1 " + enkel : Getal(n) + " " + meer;
 

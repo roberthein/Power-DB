@@ -3,31 +3,48 @@
              xmlns:vm="using:PowerDB.ViewModels"
              x:Class="PowerDB.Views.StartScherm"
              x:DataType="vm:MainViewModel"
-             Background="{DynamicResource PapierBrush}">
+             Background="{DynamicResource DoekBrush}">
     <Grid>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" Margin="32" Spacing="8">
-            <Image Source="/Assets/icoon.png" Width="72" Height="72" HorizontalAlignment="Left"/>
-            <TextBlock Text="MUZIEKBIBLIOTHEEK"
-                       Margin="0,18,0,0"
-                       LetterSpacing="2"
-                       FontSize="13"
-                       Foreground="{DynamicResource ZachtBrush}"/>
-            <TextBlock Text="Power DB"
-                       FontSize="{Binding Uiterlijk.Titelgrootte}"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource InktBrush}"/>
-            <TextBlock Text="door Henk Hooijmans"
-                       FontSize="{Binding Uiterlijk.Subgrootte}"
-                       Foreground="{DynamicResource AccentBrush}"/>
-            <TextBlock Text="Eén bibliotheek voor de muziek op je computer, een schijf of het netwerk. De bestanden blijven waar ze zijn."
-                       Margin="0,16,0,18"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource ZachtBrush}"/>
-            <Button Classes="start"
-                    Content="Bibliotheek openen"
-                    Command="{Binding OpenBibliotheekCommand}"
-                    HorizontalAlignment="Left"
-                    IsDefault="True"/>
-        </StackPanel>
+        <Border Classes="kaart"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="680"
+                Margin="32"
+                Padding="48,42"
+                CornerRadius="32"
+                BoxShadow="0 28 70 0 #40000000">
+            <StackPanel Spacing="8">
+                <Image Source="/Assets/icoon.png" Width="84" Height="84" HorizontalAlignment="Left"/>
+                <TextBlock Text="DATABASE"
+                           Margin="0,22,0,0"
+                           LetterSpacing="3"
+                           FontSize="15"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource AccentBrush}"/>
+                <TextBlock Text="Power DB"
+                           FontSize="{Binding Uiterlijk.Titelgrootte}"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource InktBrush}"/>
+                <TextBlock Text="door Henk Hooijmans"
+                           FontSize="{Binding Uiterlijk.Subgrootte}"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource AccentBrush}"/>
+                <TextBlock Text="Eén database voor de muziek op je computer, een schijf of het netwerk. Mappen en schijven worden met alle submappen ingelezen. De bestanden blijven waar ze zijn."
+                           Margin="0,18,0,16"
+                           FontSize="18"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource ZachtBrush}"/>
+                <StackPanel Spacing="4" Margin="0,0,0,22">
+                    <TextBlock Text="{Binding RecordsTekst}" FontWeight="Bold" FontSize="20"/>
+                    <TextBlock Text="{Binding NummersTekst}" FontSize="18"/>
+                    <TextBlock Text="{Binding AlbumsTekst}" FontSize="18"/>
+                </StackPanel>
+                <Button Classes="start"
+                        Content="Database openen"
+                        Command="{Binding OpenDatabaseCommand}"
+                        HorizontalAlignment="Left"
+                        IsDefault="True"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>
