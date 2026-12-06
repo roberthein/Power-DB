@@ -67,7 +67,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Afspeellijsten.NaTeller = WerkTeller;
         Duplicaten.NaTeller = WerkTeller;
         Instellingen = new InstellingenViewModel(
-            _db, Uiterlijk, Voorkeuren, this, Bewaar, Inlezen, VerwijderOntbrekend, () => _ = HerlaadAsync());
+            _db, Uiterlijk, Voorkeuren, this, Bewaar, Inlezen, VerwijderOntbrekend, () => _ = HerlaadAsync(), _leven.Token);
         _scanner = new LibraryScanner(_db);
         _zoekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
         _zoekTimer.Tick += (_, _) =>
@@ -80,6 +80,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         _beschikbaarTimer.Start();
         _ = HerlaadAsync();
         _ = BewaarHoezenAsync();
+        _ = Instellingen.Controleer();
     }
 
     async Task BewaarHoezenAsync()

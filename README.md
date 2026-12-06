@@ -4,7 +4,7 @@ Power DB is een database voor de muziek op één computer, door Henk Hooijmans. 
 
 De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu links volgt het thema: wit in licht, donker in donker. Licht en donker hebben elk één blauw.
 
-De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.4-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
+De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.5-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
 
 ![Startscherm](docs/start.png)
 
@@ -18,6 +18,7 @@ De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberth
 6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de database. Daar bewaar je ook een kopie van de database, of lees je een kopie van een andere computer in.
 7. Selecties toont vijf sterren, nooit afgespeeld, onlangs toegevoegd, wat er nu bereikbaar is, en wat ontbreekt.
 8. Albums toont de hoezen als raster. Een hoes die bij het inlezen in het bestand zat, blijft in de database en is ook zichtbaar als de schijf later niet is aangesloten. Via Kolommen verberg je kolommen; breedte, zichtbaarheid en sortering blijven bewaard. Componist en cd-nummer komen uit de tags. Een nummer zonder albumtag krijgt de mapnaam. Ontbreekt de duur, dan rekent Power DB die uit het bestand.
+9. Onder Instellingen staat Bijwerken. Power DB kijkt bij het starten of GitHub een nieuwere Windows-versie heeft. Bij een privérepository gebruikt dat de aangemelde GitHub CLI. Bijwerken vervangt alleen het programma. De database en alles wat erin staat blijft staan.
 
 ![Nummers](docs/nummers.png)
 
@@ -77,7 +78,7 @@ Onder Instellingen kies je **Kopie opslaan…**. Het bestand heet bijvoorbeeld `
 
 ## Windows
 
-De kant-en-klare versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.4). Download `PowerDB-1.0.4-win-x64.zip`, pak hem uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
+De kant-en-klare versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.5). Download `PowerDB-1.0.5-win-x64.zip`, pak hem uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
 
 `PowerDB.exe` heeft de andere bestanden in die map nodig. Daarin zit LibVLC van VideoLAN (LGPL) om mp3, wav, flac, m4a, ogg, opus, wma, ape en vergelijkbare bestanden af te spelen.
 

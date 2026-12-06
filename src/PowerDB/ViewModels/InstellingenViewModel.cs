@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PowerDB.Core;
+using PowerDB.Services;
 using PowerDB.Views;
 
 namespace PowerDB.ViewModels;
@@ -26,6 +29,8 @@ public partial class InstellingenViewModel : ObservableObject
     readonly Func<long?, Task> _inlezen;
     readonly Func<Task> _verwijderOntbrekend;
     readonly Action _herlaad;
+    readonly CancellationToken _leven;
+    ReleaseAanbod? _aanbod;
     bool _klaar;
 
     public InstellingenViewModel(
@@ -36,7 +41,8 @@ public partial class InstellingenViewModel : ObservableObject
         Action bewaar,
         Func<long?, Task> inlezen,
         Func<Task> verwijderOntbrekend,
-        Action herlaad)
+        Action herlaad,
+        CancellationToken leven)
     {
         _db = db;
         _uiterlijk = uiterlijk;
@@ -46,6 +52,7 @@ public partial class InstellingenViewModel : ObservableObject
         _inlezen = inlezen;
         _verwijderOntbrekend = verwijderOntbrekend;
         _herlaad = herlaad;
+        _leven = leven;
         TekstProcent = voorkeuren.TekstProcent;
         IsLicht = voorkeuren.Thema == "licht";
         IsDonker = voorkeuren.Thema == "donker";
@@ -64,6 +71,13 @@ public partial class InstellingenViewModel : ObservableObject
     [ObservableProperty] public partial bool IsSysteem { get; set; }
     [ObservableProperty] public partial string OntbrekendTekst { get; set; } = "";
     [ObservableProperty] public partial string DatabasePad { get; set; } = "";
+    [ObservableProperty] public partial string BijwerkStatus { get; set; } = "Zoeken naar een nieuwe versie…";
+    [ObservableProperty] public partial bool BijwerkBezig { get; set; }
+    [ObservableProperty] public partial bool KanBijwerken { get; set; }
+
+    public string VersieRegel => "Power DB " + AppBijwerker.VersieTekst + " · door Henk Hooijmans";
+    public string BijwerkUitleg =>
+        "Power DB kijkt bij het starten of GitHub een nieuwere versie heeft. Bijwerken vervangt alleen het programma en start opnieuw. De database en alle nummers, beoordelingen en afspeellijsten blijven staan.";
 
     public bool HeeftProblemen => Problemen.Count > 0;
     public string TekstLabel => $"Tekstgrootte {TekstProcent}%";
@@ -108,6 +122,82 @@ public partial class InstellingenViewModel : ObservableObject
         DatabasePad = _db.Pad;
         OnPropertyChanged(nameof(HeeftProblemen));
         OnPropertyChanged(nameof(DatabaseTekst));
+    }
+
+    [RelayCommand]
+    public async Task Controleer()
+    {
+        if (BijwerkBezig)
+            return;
+        BijwerkBezig = true;
+        KanBijwerken = false;
+        BijwerkStatus = "Zoeken naar een nieuwe versie…";
+        try
+        {
+            _aanbod = await AppBijwerker.Controleer(_leven);
+            BijwerkStatus = _aanbod is null
+                ? "Je hebt de nieuwste versie."
+                : OperatingSystem.IsWindows()
+                    ? $"Versie {_aanbod.Versie} staat klaar."
+                    : $"Versie {_aanbod.Versie} staat op GitHub. Bijwerken installeert die op Windows en laat de database staan.";
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _aanbod = null;
+            BijwerkStatus = ex is InvalidOperationException
+                ? ex.Message
+                : "De controle lukte niet. Controleer de verbinding en probeer het opnieuw.";
+            System.Diagnostics.Trace.WriteLine("Release controleren mislukt: " + ex.GetType().Name);
+        }
+        finally
+        {
+            BijwerkBezig = false;
+            KanBijwerken = _aanbod is not null && OperatingSystem.IsWindows();
+        }
+    }
+
+    [RelayCommand]
+    async Task Bijwerken()
+    {
+        if (_aanbod is null || BijwerkBezig || !OperatingSystem.IsWindows())
+            return;
+        var versie = _aanbod.Versie;
+        var ok = await Dialogen.Bevestig(
+            "Bijwerken",
+            $"Power DB {versie} vervangt het programma en start opnieuw. De database en alles wat erin staat blijft op deze computer staan.",
+            "Bijwerken");
+        if (!ok)
+            return;
+
+        BijwerkBezig = true;
+        KanBijwerken = false;
+        try
+        {
+            BijwerkStatus = "Downloaden…";
+            var zip = await AppBijwerker.Download(_aanbod, new Progress<string>(tekst => BijwerkStatus = tekst), _leven);
+            BijwerkStatus = "Bijwerken starten…";
+            AppBijwerker.Start(zip);
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
+        }
+        catch (OperationCanceledException)
+        {
+            BijwerkBezig = false;
+            KanBijwerken = true;
+        }
+        catch (Exception ex)
+        {
+            BijwerkStatus = ex is InvalidOperationException
+                ? ex.Message
+                : "Bijwerken lukte niet. De database is niet aangeraakt.";
+            System.Diagnostics.Trace.WriteLine("Bijwerken mislukt: " + ex);
+            BijwerkBezig = false;
+            KanBijwerken = true;
+        }
     }
 
     [RelayCommand]
