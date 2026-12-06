@@ -99,4 +99,6 @@ public readonly record struct Vingerafdruk(long Size, string ModifiedUtc, bool H
 
 public readonly record struct DatabaseTotalen(long Records, long Nummers, long Albums);
 
+public sealed record TrackGegevens(string Titel, string Artiest, string Album, string Componist, string AlbumArtiest);
+
 public sealed record DuplicateGroep<T>(string Artiest, string Titel, IReadOnlyList<T> Items);

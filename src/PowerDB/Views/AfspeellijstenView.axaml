@@ -23,6 +23,12 @@
                            VerticalAlignment="Center"
                            IsVisible="{Binding Leeg}"
                            Foreground="{DynamicResource ZachtBrush}"/>
+                <TextBlock Text="Geen afspeellijsten voor deze zoekopdracht."
+                           TextWrapping="Wrap"
+                           Margin="8"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding GeenResultaat}"
+                           Foreground="{DynamicResource ZachtBrush}"/>
             </Grid>
             <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="4,8,4,0">
                 <Button Classes="start" Content="Nieuw" Margin="0,0,8,8" Command="{Binding NieuwCommand}"/>

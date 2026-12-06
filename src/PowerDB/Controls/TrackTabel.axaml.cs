@@ -109,6 +109,7 @@ public partial class TrackTabel : UserControl
 
         var menu = new ContextMenu();
         menu.Items.Add(Item("Afspelen", () => scherm.Acties.Afspelen(Zichtbaar(), track)));
+        menu.Items.Add(Item("Gegevens wijzigen…", () => scherm.Acties.WijzigGegevens(track)));
         menu.Items.Add(Item("Toevoegen aan wachtrij", () => scherm.Acties.NaarWachtrij(gekozen)));
         menu.Items.Add(Item("Als volgende afspelen", () => scherm.Acties.AlsVolgende(gekozen)));
         menu.Items.Add(new Separator());

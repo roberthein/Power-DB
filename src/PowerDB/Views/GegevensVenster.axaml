@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PowerDB.Views.GegevensVenster"
+        Width="460"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="{DynamicResource PapierBrush}"
+        Foreground="{DynamicResource InktBrush}">
+    <StackPanel Margin="22" Spacing="8">
+        <TextBlock x:Name="Kop" FontSize="26" FontWeight="Bold" Margin="0,0,0,4"/>
+        <TextBlock Text="Dit blijft in de database. Het muziekbestand wordt niet gewijzigd."
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource ZachtBrush}"
+                   Margin="0,0,0,6"/>
+        <TextBlock Text="Titel"/>
+        <TextBox x:Name="TitelVeld"/>
+        <TextBlock Text="Artiest" Margin="0,6,0,0"/>
+        <TextBox x:Name="ArtiestVeld"/>
+        <TextBlock x:Name="Albumartiest" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}" IsVisible="False"/>
+        <TextBlock Text="Album" Margin="0,6,0,0"/>
+        <TextBox x:Name="AlbumVeld"/>
+        <TextBlock Text="Componist" Margin="0,6,0,0"/>
+        <TextBox x:Name="ComponistVeld"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+            <Button Classes="tekst" Content="Annuleren" Click="Annuleer" IsCancel="True"/>
+            <Button Classes="start" Content="Opslaan" Click="Opslaan" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

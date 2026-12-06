@@ -49,17 +49,17 @@ public partial class TrackRij : ObservableObject
     public string Pad { get; }
     public string Map { get; }
     public string Bestandsnaam { get; }
-    public string Titel { get; }
-    public string Artiest { get; }
-    public string AlbumArtiest { get; }
-    public string Album { get; }
+    public string Titel { get; private set; }
+    public string Artiest { get; private set; }
+    public string AlbumArtiest { get; private set; }
+    public string Album { get; private set; }
     public string Genre { get; }
     public int? Jaar { get; }
     public int DuurMs { get; }
     public string Formaat { get; }
     public int? Nummer { get; }
     public int? Schijf { get; }
-    public string Composer { get; }
+    public string Composer { get; private set; }
     public long Grootte { get; }
     public int? Bitrate { get; }
     public int? SampleRate { get; }
@@ -127,6 +127,21 @@ public partial class TrackRij : ObservableObject
         }
     }
 
+    public void PasGegevens(TrackGegevens gegevens)
+    {
+        Titel = gegevens.Titel;
+        Artiest = gegevens.Artiest;
+        AlbumArtiest = gegevens.AlbumArtiest;
+        Album = gegevens.Album;
+        Composer = gegevens.Componist;
+        _blob = null;
+        OnPropertyChanged(nameof(Titel));
+        OnPropertyChanged(nameof(Artiest));
+        OnPropertyChanged(nameof(AlbumArtiest));
+        OnPropertyChanged(nameof(Album));
+        OnPropertyChanged(nameof(Composer));
+    }
+
     public bool PastBij(string zoek)
     {
         _blob ??= Nl.Vouw(string.Join('\n', Titel, Artiest, AlbumArtiest, Album, Genre, Bestandsnaam, Pad, Formaat, Composer, BronLabel));
@@ -178,6 +193,7 @@ public interface ITrackActies
     void NaarWachtrij(IReadOnlyList<TrackRij> gekozen);
     void AlsVolgende(IReadOnlyList<TrackRij> gekozen);
     void Beoordeling(IReadOnlyList<TrackRij> gekozen, int sterren);
+    void WijzigGegevens(TrackRij rij);
     IReadOnlyList<(long Id, string Naam)> LijstNamen();
     void NaarAfspeellijst(long id, IReadOnlyList<TrackRij> gekozen);
     void NieuweAfspeellijst(IReadOnlyList<TrackRij> gekozen);

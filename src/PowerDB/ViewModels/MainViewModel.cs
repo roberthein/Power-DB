@@ -289,6 +289,19 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             rij.Beoordeling = Math.Clamp(sterren, 0, 5);
     }
 
+    public async void WijzigGegevens(TrackRij rij)
+    {
+        var gekozen = await Dialogen.VraagGegevens(rij.Titel, rij.Artiest, rij.Album, rij.Composer, rij.AlbumArtiest);
+        if (gekozen is null)
+            return;
+        var opgeslagen = _db.ZetGegevens(rij.Id, gekozen.Titel, gekozen.Artiest, gekozen.Album, gekozen.Componist);
+        if (opgeslagen is null)
+            return;
+        rij.PasGegevens(opgeslagen);
+        PasZoek();
+        Speler.NaGegevens(rij.Id);
+    }
+
     public IReadOnlyList<(long Id, string Naam)> LijstNamen() =>
         _db.Afspeellijsten().Select(p => (p.Id, p.Name)).ToList();
 
@@ -453,6 +466,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Genres.ZetZoek(_zoekConcept);
         Mappen.ZetZoek(_zoekConcept);
         Selecties.ZetZoek(_zoekConcept);
+        Afspeellijsten.ZetZoek(_zoekConcept);
         Duplicaten.ZetZoek(_zoekConcept);
         WerkTeller();
     }

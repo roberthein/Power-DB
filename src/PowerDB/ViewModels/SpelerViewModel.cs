@@ -235,15 +235,17 @@ public partial class SpelerViewModel : ObservableObject
 
     public async Task Afspelen(IReadOnlyList<TrackRij> zichtbaar, TrackRij start)
     {
+        var ids = zichtbaar.Select(r => r.Id).ToList();
+        var index = Math.Max(0, ids.IndexOf(start.Id));
+        _wachtrij.Play(ids, index);
         if (start.BronOnline == false)
         {
+            ToonZonderGeluid(start);
+            BouwWachtrij();
             await MeldSchijf(start);
             return;
         }
 
-        var ids = zichtbaar.Select(r => r.Id).ToList();
-        var index = Math.Max(0, ids.IndexOf(start.Id));
-        _wachtrij.Play(ids, index);
         await GaNaar(_wachtrij.Current, tellen: true, alert: true);
         BouwWachtrij();
     }
@@ -285,6 +287,14 @@ public partial class SpelerViewModel : ObservableObject
         OnPropertyChanged(nameof(HoesPad));
     }
 
+    public void NaGegevens(long id)
+    {
+        if (Huidig?.Id == id)
+            MeldWeergave();
+        if (_wachtrij.Ids.Contains(id))
+            BouwWachtrij();
+    }
+
     [RelayCommand]
     async Task WisselAfspelen()
     {
@@ -292,6 +302,12 @@ public partial class SpelerViewModel : ObservableObject
         {
             await GaNaar(_wachtrij.StartOrResume(), tellen: true, alert: true);
             BouwWachtrij();
+            return;
+        }
+
+        if (!Huidig.Beschikbaar)
+        {
+            await GaNaar(Huidig.Id, tellen: false, alert: true);
             return;
         }
 
@@ -412,9 +428,17 @@ public partial class SpelerViewModel : ObservableObject
 
         if (!Sleept)
         {
-            PositieMs = _engine.Tijd;
-            var lengte = _engine.Lengte;
-            DuurMs = lengte > 0 ? lengte : Huidig?.DuurMs ?? 0;
+            if (Huidig is { Beschikbaar: false })
+            {
+                PositieMs = 0;
+                DuurMs = Huidig.DuurMs;
+            }
+            else
+            {
+                PositieMs = _engine.Tijd;
+                var lengte = _engine.Lengte;
+                DuurMs = lengte > 0 ? lengte : Huidig?.DuurMs ?? 0;
+            }
         }
     }
 
@@ -466,13 +490,17 @@ public partial class SpelerViewModel : ObservableObject
         if (rij is null)
             return SpeelUitkomst.Geen;
         if (rij.BronOnline == false)
+        {
+            ToonZonderGeluid(rij);
             return await MeldSchijfUitkomst(rij, alert);
+        }
 
         var bestaat = await Task.Run(() => Paden.BestandAanwezig(rij.Pad, 2500));
         if (bestaat != true)
         {
             if (bestaat == false)
                 _staat.ZetOntbreekt(rij.Id, true);
+            ToonZonderGeluid(rij);
             if (SchijfWeg(rij) || bestaat is null)
                 return await MeldSchijfUitkomst(rij, alert);
             Melding = $"Dit bestand staat niet meer op {SchijfWeergave(rij)}.";
@@ -511,6 +539,23 @@ public partial class SpelerViewModel : ObservableObject
         Melding = "";
         Speelt = true;
         return SpeelUitkomst.Ok;
+    }
+
+    void ToonZonderGeluid(TrackRij rij)
+    {
+        _engine.Stop();
+        if (!ReferenceEquals(Huidig, rij))
+        {
+            if (Huidig is not null)
+                Huidig.PropertyChanged -= OpTrack;
+            Huidig = rij;
+            Huidig.PropertyChanged += OpTrack;
+        }
+
+        Speelt = false;
+        PositieMs = 0;
+        DuurMs = rij.DuurMs;
+        MeldWeergave();
     }
 
     async Task<SpeelUitkomst> MeldSchijfUitkomst(TrackRij rij, bool alert)

@@ -25,6 +25,15 @@ public static class Dialogen
         return await venster.ShowDialog<string?>(eigenaar);
     }
 
+    public static async Task<TrackGegevens?> VraagGegevens(string titel, string artiest, string album, string componist, string albumArtiest)
+    {
+        var eigenaar = Eigenaar();
+        if (eigenaar is null)
+            return null;
+        var venster = new GegevensVenster(titel, artiest, album, componist, albumArtiest);
+        return await venster.ShowDialog<TrackGegevens?>(eigenaar);
+    }
+
     public static async Task<string?> VraagNaam(string titel, string huidig)
     {
         var eigenaar = Eigenaar();

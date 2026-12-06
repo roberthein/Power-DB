@@ -261,6 +261,63 @@ public sealed class LibraryDatabase : IDisposable
         }
     }
 
+    public TrackGegevens? ZetGegevens(long id, string titel, string artiest, string album, string componist)
+    {
+        lock (_poort)
+        {
+            string oudTitel;
+            string oudArtiest;
+            string albumArtiest;
+            string oudAlbum;
+            string oudComponist;
+            using (var sel = Opdracht("""
+                SELECT title, artist, album_artist, album, composer
+                FROM tracks WHERE id = $id
+                """))
+            {
+                sel.Parameters.AddWithValue("$id", id);
+                using var lezer = sel.ExecuteReader();
+                if (!lezer.Read())
+                    return null;
+                oudTitel = lezer.GetString(0);
+                oudArtiest = lezer.GetString(1);
+                albumArtiest = lezer.GetString(2);
+                oudAlbum = lezer.GetString(3);
+                oudComponist = lezer.GetString(4);
+            }
+
+            titel = titel.Trim();
+            artiest = artiest.Trim();
+            album = album.Trim();
+            componist = componist.Trim();
+            if (titel.Length == 0)
+                titel = oudTitel;
+            if (artiest.Length == 0)
+                artiest = Onbekend.Artiest;
+            if (album.Length == 0)
+                album = Onbekend.Album;
+            var nieuwAlbumArtiest = Nl.Vouw(albumArtiest) == Nl.Vouw(oudArtiest) ? artiest : albumArtiest;
+            if (titel == oudTitel && artiest == oudArtiest && album == oudAlbum && componist == oudComponist
+                && nieuwAlbumArtiest == albumArtiest)
+                return new TrackGegevens(titel, artiest, album, componist, albumArtiest);
+            albumArtiest = nieuwAlbumArtiest;
+
+            using var upd = Opdracht("""
+                UPDATE tracks
+                SET title = $t, artist = $a, album_artist = $aa, album = $al, composer = $c, edited = 1
+                WHERE id = $id
+                """);
+            upd.Parameters.AddWithValue("$t", titel);
+            upd.Parameters.AddWithValue("$a", artiest);
+            upd.Parameters.AddWithValue("$aa", albumArtiest);
+            upd.Parameters.AddWithValue("$al", album);
+            upd.Parameters.AddWithValue("$c", componist);
+            upd.Parameters.AddWithValue("$id", id);
+            upd.ExecuteNonQuery();
+            return new TrackGegevens(titel, artiest, album, componist, albumArtiest);
+        }
+    }
+
     public void ZetBeoordeling(long id, int sterren)
     {
         lock (_poort)
@@ -527,8 +584,9 @@ public sealed class LibraryDatabase : IDisposable
         string? laatst = null;
         var toegevoegd = Tijd(DateTime.UtcNow);
 
+        var bewerkt = false;
         using (var sel = Opdracht("""
-            SELECT id, rating, play_count, last_played_utc, date_added_utc
+            SELECT id, rating, play_count, last_played_utc, date_added_utc, edited
             FROM tracks WHERE file_path = $p
             """))
         {
@@ -541,12 +599,23 @@ public sealed class LibraryDatabase : IDisposable
                 afspeelbeurten = lezer.GetInt32(2);
                 laatst = lezer.IsDBNull(3) ? null : lezer.GetString(3);
                 toegevoegd = lezer.GetString(4);
+                bewerkt = !lezer.IsDBNull(5) && lezer.GetInt32(5) == 1;
             }
         }
 
         if (bestaand is long id)
         {
-            using var upd = Opdracht("""
+            using var upd = Opdracht(bewerkt
+                ? """
+                UPDATE tracks SET
+                    source_id = $source, folder_path = $map, file_name = $naam,
+                    file_size = $grootte, modified_utc = $gewijzigd, format = $formaat,
+                    duration_ms = $duur, bitrate = $bitrate, sample_rate = $rate, channels = $kanalen,
+                    genre = $genre, year = $jaar, track_number = $nummer, disc_number = $schijf,
+                    comment = $opmerking, read_error = $fout, missing = 0
+                WHERE id = $id
+                """
+                : """
                 UPDATE tracks SET
                     source_id = $source, folder_path = $map, file_name = $naam,
                     file_size = $grootte, modified_utc = $gewijzigd, format = $formaat,
@@ -1055,7 +1124,7 @@ public sealed class LibraryDatabase : IDisposable
     {
         using var versieCmd = Opdracht("PRAGMA user_version");
         var versie = Convert.ToInt32(versieCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (versie >= 3)
+        if (versie >= 4)
         {
             ZorgCoverLeeg();
             return;
@@ -1075,6 +1144,13 @@ public sealed class LibraryDatabase : IDisposable
         if (versie == 2)
         {
             MaakHoezen();
+            versie = 3;
+        }
+
+        if (versie == 3)
+        {
+            ZorgCoverLeeg();
+            MaakBewerking();
             return;
         }
 
@@ -1126,7 +1202,8 @@ public sealed class LibraryDatabase : IDisposable
                 missing INTEGER NOT NULL DEFAULT 0,
                 read_error TEXT,
                 cover_id INTEGER REFERENCES covers(id),
-                cover_leeg INTEGER NOT NULL DEFAULT 0
+                cover_leeg INTEGER NOT NULL DEFAULT 0,
+                edited INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE INDEX idx_tracks_source ON tracks(source_id);
@@ -1160,7 +1237,7 @@ public sealed class LibraryDatabase : IDisposable
                 created_utc TEXT NOT NULL
             );
 
-            PRAGMA user_version = 3;
+            PRAGMA user_version = 4;
             """);
         cmd.ExecuteNonQuery();
     }
@@ -1179,6 +1256,15 @@ public sealed class LibraryDatabase : IDisposable
             """);
         cmd.ExecuteNonQuery();
         ZorgCoverLeeg();
+    }
+
+    void MaakBewerking()
+    {
+        using var cmd = Opdracht("""
+            ALTER TABLE tracks ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
+            PRAGMA user_version = 4;
+            """);
+        cmd.ExecuteNonQuery();
     }
 
     void ZorgCoverLeeg()

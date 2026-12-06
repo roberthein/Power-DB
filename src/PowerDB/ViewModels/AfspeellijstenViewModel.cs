@@ -18,6 +18,7 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
     readonly LibraryDatabase _db;
     readonly BibliotheekStaat _staat;
     IReadOnlyList<long>? _wachtend;
+    string _zoek = "";
 
     public AfspeellijstenViewModel(LibraryDatabase db, BibliotheekStaat staat, ITrackActies acties, TabelOpslag tabel)
     {
@@ -38,12 +39,19 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
     [ObservableProperty] public partial ObservableCollection<TrackRij> Rijen { get; set; } = [];
     [ObservableProperty] public partial string Teller { get; set; } = "";
     [ObservableProperty] public partial bool Leeg { get; set; } = true;
+    [ObservableProperty] public partial bool GeenResultaat { get; set; }
     [ObservableProperty] public partial long SelecteerId { get; set; }
+
+    public void ZetZoek(string zoek)
+    {
+        _zoek = zoek;
+        Ververs();
+    }
 
     public void Ververs()
     {
         var id = Geselecteerd?.Id;
-        var lijsten = _db.Afspeellijsten()
+        var alles = _db.Afspeellijsten()
             .Select(p => new LijstRij
             {
                 Id = p.Id,
@@ -51,9 +59,15 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
                 Meta = Nl.Aantal(p.Count, "nummer", "nummers")
             })
             .ToList();
-        Lijsten = new ObservableCollection<LijstRij>(lijsten);
-        Leeg = Lijsten.Count == 0;
-        Teller = Leeg ? "" : Nl.Aantal(Lijsten.Count, "afspeellijst", "afspeellijsten");
+        var gemaakt = alles.Where(lijst => string.IsNullOrWhiteSpace(_zoek) || LijstZichtbaar(lijst)).ToList();
+        Lijsten = new ObservableCollection<LijstRij>(gemaakt);
+        Leeg = alles.Count == 0;
+        GeenResultaat = !Leeg && Lijsten.Count == 0;
+        Teller = Leeg
+            ? ""
+            : string.IsNullOrWhiteSpace(_zoek)
+                ? Nl.Aantal(Lijsten.Count, "afspeellijst", "afspeellijsten")
+                : $"{Nl.Getal(Lijsten.Count)} van {Nl.Getal(alles.Count)}";
         Geselecteerd = Lijsten.FirstOrDefault(l => l.Id == id) ?? Lijsten.FirstOrDefault();
         Vul();
     }
@@ -162,10 +176,26 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
         foreach (var id in _db.AfspeellijstIds(Geselecteerd.Id))
         {
             var rij = _staat.Zoek(id);
-            if (rij is not null)
+            if (rij is null)
+                continue;
+            if (string.IsNullOrWhiteSpace(_zoek) || Zoeker.Past(_zoek, Geselecteerd.Naam) || rij.PastBij(_zoek))
                 rijen.Add(rij);
         }
 
         Rijen = new ObservableCollection<TrackRij>(rijen);
+    }
+
+    bool LijstZichtbaar(LijstRij lijst)
+    {
+        if (Zoeker.Past(_zoek, lijst.Naam))
+            return true;
+        foreach (var id in _db.AfspeellijstIds(lijst.Id))
+        {
+            var rij = _staat.Zoek(id);
+            if (rij is not null && rij.PastBij(_zoek))
+                return true;
+        }
+
+        return false;
     }
 }

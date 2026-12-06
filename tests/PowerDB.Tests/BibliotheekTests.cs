@@ -213,6 +213,41 @@ public class BibliotheekTests : IDisposable
             Assert.Equal(0, Assert.Single(db.AlleTracks(), t => t.Title == "Twee").CoverId);
         }
     }
+
+    [Fact]
+    public async Task Aangepaste_gegevens_overleven_een_nieuwe_scan()
+    {
+        var map = Path.Combine(_map, "bewerk");
+        Directory.CreateDirectory(map);
+        var pad = Path.Combine(map, "een.wav");
+        Wav.Schrijf(pad);
+        Wav.Tag(pad, "Oud", "Ada", "Plaat", "Jazz", 2020, 1);
+
+        using var db = new LibraryDatabase(Path.Combine(_map, "bewerk.db"));
+        var bron = db.VoegBron(Paden.Sleutel(map), "bewerk");
+        await new LibraryScanner(db).ScanAsync(bron, null, CancellationToken.None);
+        var id = Assert.Single(db.AlleTracks()).Id;
+
+        var gegevens = db.ZetGegevens(id, "Nieuw", "Zoë", "Andere", "Bach");
+        Assert.NotNull(gegevens);
+        Assert.Equal("Zoë", gegevens!.AlbumArtiest);
+        var leeg = db.ZetGegevens(id, "  ", "", "", "");
+        Assert.Equal("Nieuw", leeg!.Titel);
+        Assert.Equal(Onbekend.Artiest, leeg.Artiest);
+        Assert.Equal(Onbekend.Album, leeg.Album);
+
+        db.ZetGegevens(id, "Nieuw", "Zoë", "Andere", "Bach");
+        Wav.Tag(pad, "UitBestand", "Ada", "Plaat", "Soul", 2021, 3);
+        await new LibraryScanner(db).ScanAsync(bron, null, CancellationToken.None);
+        var track = Assert.Single(db.AlleTracks());
+        Assert.Equal("Nieuw", track.Title);
+        Assert.Equal("Zoë", track.Artist);
+        Assert.Equal("Zoë", track.AlbumArtist);
+        Assert.Equal("Andere", track.Album);
+        Assert.Equal("Bach", track.Composer);
+        Assert.Equal("Soul", track.Genre);
+        Assert.Equal(2021, track.Year);
+    }
 }
 
 sealed class SyncVoortgang : IProgress<ScanProgress>
