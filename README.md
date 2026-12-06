@@ -4,6 +4,8 @@ Power DB is een database voor de muziek op één computer, door Henk Hooijmans. 
 
 De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu links volgt het thema: wit in licht, donker in donker. Licht en donker hebben elk één blauw.
 
+De Windows-versie staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.0-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
+
 ![Startscherm](docs/start.png)
 
 ## Wat je ermee doet
@@ -19,13 +21,35 @@ De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstg
 
 ![Nummers](docs/nummers.png)
 
+![Albums](docs/albums.png)
+
+![Selecties](docs/selecties.png)
+
 ![Afspeellijsten](docs/afspeellijsten.png)
+
+![Instellingen](docs/instellingen.png)
+
+![Database kopiëren](docs/database.png)
 
 [Korte rondleiding](docs/rondleiding.mp4)
 
 Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld.
 
 Hoezen worden uit het bestand gelezen zolang het bereikbaar is. Er is geen hoesarchief op schijf. Beoordelingen en afspeellijsten staan alleen in de database van Power DB, niet in de muziekbestanden.
+
+## Donker thema
+
+Donker gebruikt dezelfde indeling, met een donker menu en een lichter blauw.
+
+![Startscherm in donker](docs/start-donker.png)
+
+![Nummers in donker](docs/nummers-donker.png)
+
+![Albums in donker](docs/albums-donker.png)
+
+![Selecties in donker](docs/selecties-donker.png)
+
+![Instellingen in donker](docs/instellingen-donker.png)
 
 ## Zelf draaien
 
@@ -49,16 +73,18 @@ Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in het databasebest
 
 Onder Instellingen kies je **Kopie opslaan…**. Het bestand heet bijvoorbeeld `PowerDB-2026-12-06.db`. Op de andere computer kies je **Database inlezen…**. De muziek zelf wordt niet gekopieerd: de schijf moet daar ook bereikbaar zijn. Als het pad anders begint, vul je het oude begin en het nieuwe begin in, bijvoorbeeld `D:\Muziek` en `/Volumes/Muziek`. Lege velden laten de paden staan zoals ze zijn.
 
-## Windows-map maken
+## Windows
 
-Vanaf een Mac of Linux:
+De kant-en-klare versie voor Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.0). Download `PowerDB-1.0.0-win-x64.zip`, pak de hele map uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
+
+`PowerDB.exe` heeft de andere bestanden in die map nodig. Daarin zit LibVLC van VideoLAN (LGPL) om mp3, wav, flac, m4a, ogg, opus, wma, ape en vergelijkbare bestanden af te spelen.
+
+Zelf bouwen vanaf een Mac of Linux:
 
 ```bash
 ./scripts/publish-windows.sh
 ```
 
-Dat maakt `dist/windows` met `PowerDB.exe`. Kopieer de hele map naar de Windows-pc en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
-
-De map bevat LibVLC van VideoLAN (LGPL) om mp3, wav, flac, m4a, ogg, opus, wma, ape en vergelijkbare bestanden af te spelen.
+Dat maakt `dist/windows` met `PowerDB.exe`. Kopieer de hele map naar de Windows-pc.
 
 Dit is alleen gecontroleerd op een Linux-machine: inlezen van submappen, het importeerscherm, zoeken, sorteren, hoezen, beoordelen, afspeellijsten, duplicaten, thema, tekstgrootte en afspelen. Op een echte Windows-pc controleer je nog stationsletters, UNC-paden naar een NAS, het audioapparaat, de schermschaal en de SmartScreen-melding.
