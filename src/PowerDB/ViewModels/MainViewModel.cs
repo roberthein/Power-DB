@@ -41,6 +41,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public MainViewModel()
     {
         _db = new LibraryDatabase(AppPaden.DatabasePad());
+        HoesCache.Koppel(_db);
         Voorkeuren = Voorkeuren.Laad(_db);
         Uiterlijk = new UiterlijkDienst();
         Uiterlijk.PasTekst(Voorkeuren.TekstProcent);
@@ -70,6 +71,24 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         _beschikbaarTimer.Tick += async (_, _) => await ControleerBronnen();
         _beschikbaarTimer.Start();
         _ = HerlaadAsync();
+        _ = BewaarHoezenAsync();
+    }
+
+    async Task BewaarHoezenAsync()
+    {
+        try
+        {
+            var n = await Task.Run(() => _db.HerstelHoezen());
+            if (n <= 0)
+                return;
+            HoesCache.Leeg();
+            await HerlaadAsync();
+            Speler.WerkHoesBij();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Hoezen bewaren mislukt: " + ex.Message);
+        }
     }
 
     public Voorkeuren Voorkeuren { get; }
@@ -484,6 +503,17 @@ public partial class MainViewModel : ObservableObject, ITrackActies
                 PasZoek();
                 Afspeellijsten.Ververs();
                 Instellingen.Ververs();
+            }
+
+            if (opnieuw.Count > 0)
+            {
+                var n = await Task.Run(() => _db.HerstelHoezen());
+                if (n > 0)
+                {
+                    HoesCache.Leeg();
+                    await HerlaadAsync();
+                    Speler.WerkHoesBij();
+                }
             }
 
             foreach (var id in opnieuw)

@@ -40,6 +40,7 @@ public partial class TrackRij : ObservableObject
         SchijfNaam = track.DiskName;
         SchijfWortel = track.DiskRoot;
         Toegevoegd = track.DateAddedUtc;
+        CoverId = track.CoverId;
         _stil = false;
     }
 
@@ -67,6 +68,7 @@ public partial class TrackRij : ObservableObject
     public string SchijfNaam { get; }
     public string SchijfWortel { get; }
     public DateTime Toegevoegd { get; }
+    public long CoverId { get; }
     public bool? BronOnline { get; private set; }
     public bool Ontbreekt { get; private set; }
 

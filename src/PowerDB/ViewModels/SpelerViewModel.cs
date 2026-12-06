@@ -137,6 +137,7 @@ public partial class SpelerViewModel : ObservableObject
     public string DuurTekst => Nl.Duur((int)DuurMs);
     public string Titel => string.IsNullOrWhiteSpace(Huidig?.Titel) ? "Geen nummer" : Huidig.Titel;
     public string Letter => string.IsNullOrWhiteSpace(Huidig?.Titel) ? "P" : Huidig.Titel.Trim()[..1].ToUpper(Nl.Cultuur);
+    public long HoesId => Huidig?.CoverId ?? 0;
     public string? HoesPad => Huidig is { Beschikbaar: true } ? Huidig.Pad : null;
 
     public string Subtitel
@@ -278,7 +279,11 @@ public partial class SpelerViewModel : ObservableObject
         BouwWachtrij();
     }
 
-    public void WerkHoesBij() => OnPropertyChanged(nameof(HoesPad));
+    public void WerkHoesBij()
+    {
+        OnPropertyChanged(nameof(HoesId));
+        OnPropertyChanged(nameof(HoesPad));
+    }
 
     [RelayCommand]
     async Task WisselAfspelen()
@@ -588,6 +593,7 @@ public partial class SpelerViewModel : ObservableObject
         OnPropertyChanged(nameof(Titel));
         OnPropertyChanged(nameof(Subtitel));
         OnPropertyChanged(nameof(Letter));
+        OnPropertyChanged(nameof(HoesId));
         OnPropertyChanged(nameof(HoesPad));
         OnPropertyChanged(nameof(Beoordeling));
         OnPropertyChanged(nameof(VensterTitel));

@@ -22,6 +22,7 @@ public sealed class GroepRij
     public required string Meta { get; init; }
     public required string Letter { get; init; }
     public string? HoesPad { get; init; }
+    public long CoverId { get; init; }
     public required long[] Ids { get; init; }
     public bool HeeftSubtitel => Subtitel.Length > 0;
 }
@@ -246,6 +247,7 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
                     Meta = Nl.Aantal(g.Count(), "nummer", "nummers") + " · " + Nl.Duur((int)Math.Min(int.MaxValue, duur)),
                     Letter = LetterVan(titel(eerste)),
                     HoesPad = hoes ? g.FirstOrDefault(t => t.Beschikbaar)?.Pad : null,
+                    CoverId = hoes ? g.Select(t => t.CoverId).FirstOrDefault(id => id > 0) : 0,
                     Ids = g.Select(t => t.Id).ToArray()
                 };
             })
@@ -265,6 +267,7 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
                 Meta = Nl.Aantal(g.Items.Count, "exemplaar", "exemplaren"),
                 Letter = LetterVan(g.Titel),
                 HoesPad = g.Items.FirstOrDefault(t => t.Beschikbaar)?.Pad,
+                CoverId = g.Items.Select(t => t.CoverId).FirstOrDefault(id => id > 0),
                 Ids = g.Items.Select(t => t.Id).ToArray()
             })
             .ToList();

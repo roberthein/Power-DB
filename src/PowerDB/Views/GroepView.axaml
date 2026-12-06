@@ -19,7 +19,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:GroepRij">
                             <Grid ColumnDefinitions="44,*" Margin="2,4">
-                                <controls:HoesBeeld Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="40" Height="40"/>
+                                <controls:HoesBeeld CoverId="{Binding CoverId}" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="40" Height="40"/>
                                 <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding Subtitel}" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HeeftSubtitel}"/>
@@ -71,7 +71,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:GroepRij">
                             <StackPanel Width="140" Margin="6" Spacing="6">
-                                <controls:HoesBeeld Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="128" Height="128"/>
+                                <controls:HoesBeeld CoverId="{Binding CoverId}" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="128" Height="128"/>
                                 <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding Subtitel}" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HeeftSubtitel}"/>
                                 <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis"/>

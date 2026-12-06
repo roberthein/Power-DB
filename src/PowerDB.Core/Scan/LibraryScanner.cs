@@ -103,6 +103,7 @@ public sealed class LibraryScanner
                 progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, 0, deel.Length, deel[0].FileName));
                 _db.UpsertVeel(sourceId, deel, CancellationToken.None, (klaar, naam) =>
                     progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, klaar, deel.Length, naam)));
+                _db.RuimHoezen();
             }
 
             return new ScanResult
@@ -122,6 +123,7 @@ public sealed class LibraryScanner
                 progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, 0, opTeSlaan.Length, opTeSlaan[0].FileName));
                 _db.UpsertVeel(sourceId, opTeSlaan, ct, (klaar, naam) =>
                     progress?.Report(new ScanProgress(bron.Label, ScanFase.Opslaan, seen.Count, klaar, opTeSlaan.Length, naam)));
+                _db.RuimHoezen();
             }
         }
         catch (OperationCanceledException)

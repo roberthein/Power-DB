@@ -17,7 +17,7 @@
             MaxHeight="132">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <controls:HoesBeeld Width="56" Height="56" Pad="{Binding HoesPad}" Letter="{Binding Letter}"/>
+                <controls:HoesBeeld Width="56" Height="56" CoverId="{Binding HoesId}" Pad="{Binding HoesPad}" Letter="{Binding Letter}"/>
                 <StackPanel VerticalAlignment="Center" MaxWidth="360" Spacing="2">
                     <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Subtitel}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" MaxHeight="18"/>

@@ -29,6 +29,7 @@ public sealed record TrackDraft
     public string Composer { get; init; } = "";
     public string Comment { get; init; } = "";
     public string? ReadError { get; init; }
+    public byte[]? Cover { get; init; }
 }
 
 public sealed class Track
@@ -66,6 +67,7 @@ public sealed class Track
     public string? ReadError { get; init; }
     public string DiskName { get; init; } = "";
     public string DiskRoot { get; init; } = "";
+    public long CoverId { get; init; }
     public bool IsAvailable => SourceAvailable == true && !Missing;
 }
 

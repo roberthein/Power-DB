@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
 namespace PowerDB.Core;
@@ -75,6 +76,7 @@ public sealed class LibraryDatabase : IDisposable
                 using var cmd = Opdracht("DELETE FROM sources WHERE id = $id");
                 cmd.Parameters.AddWithValue("$id", id);
                 cmd.ExecuteNonQuery();
+                RuimHoezenBinnen();
             });
         }
     }
@@ -132,7 +134,8 @@ public sealed class LibraryDatabase : IDisposable
                   + (SELECT COUNT(*) FROM playlists)
                   + (SELECT COUNT(*) FROM playlist_tracks)
                   + (SELECT COUNT(*) FROM settings)
-                  + (SELECT COUNT(*) FROM scan_issues),
+                  + (SELECT COUNT(*) FROM scan_issues)
+                  + (SELECT COUNT(*) FROM covers),
                     (SELECT COUNT(*) FROM tracks),
                     (SELECT COUNT(DISTINCT album) FROM tracks WHERE album <> '')
                 """);
@@ -556,6 +559,10 @@ public sealed class LibraryDatabase : IDisposable
             Vul(upd, sourceId, concept);
             upd.Parameters.AddWithValue("$id", id);
             upd.ExecuteNonQuery();
+            if (concept.Cover is { Length: > 32 } bestaandHoes)
+                KoppelHoes(id, bestaandHoes);
+            else
+                MarkeerHoesLeeg(id);
             return;
         }
 
@@ -577,6 +584,110 @@ public sealed class LibraryDatabase : IDisposable
         ins.Parameters.AddWithValue("$laatst", (object?)laatst ?? DBNull.Value);
         ins.Parameters.AddWithValue("$toegevoegd", toegevoegd);
         ins.ExecuteNonQuery();
+        if (concept.Cover is { Length: > 32 } nieuweHoes)
+            KoppelHoes(LaatsteId(), nieuweHoes);
+        else
+            MarkeerHoesLeeg(LaatsteId());
+    }
+
+    public byte[]? LeesHoes(long coverId)
+    {
+        lock (_poort)
+        {
+            using var cmd = Opdracht("SELECT bytes FROM covers WHERE id = $id");
+            cmd.Parameters.AddWithValue("$id", coverId);
+            using var lezer = cmd.ExecuteReader();
+            if (!lezer.Read() || lezer.IsDBNull(0))
+                return null;
+            var bytes = (byte[])lezer.GetValue(0);
+            return bytes.Length > 32 ? bytes : null;
+        }
+    }
+
+    public int HerstelHoezen()
+    {
+        List<(long Id, string Pad)> open;
+        lock (_poort)
+        {
+            using var sel = Opdracht("SELECT id, file_path FROM tracks WHERE cover_id IS NULL AND cover_leeg = 0 AND missing = 0");
+            open = [];
+            using var lezer = sel.ExecuteReader();
+            while (lezer.Read())
+                open.Add((lezer.GetInt64(0), lezer.GetString(1)));
+        }
+
+        var klaar = 0;
+        foreach (var (id, pad) in open)
+        {
+            if (!File.Exists(pad))
+                continue;
+            var bytes = HoesLezer.Probeer(pad);
+            lock (_poort)
+            {
+                if (bytes is null)
+                    MarkeerHoesLeeg(id);
+                else
+                    KoppelHoes(id, bytes);
+            }
+
+            if (bytes is not null)
+                klaar++;
+        }
+
+        if (klaar > 0)
+            RuimHoezen();
+        return klaar;
+    }
+
+    public void RuimHoezen()
+    {
+        lock (_poort)
+            RuimHoezenBinnen();
+    }
+
+    void MarkeerHoesLeeg(long trackId)
+    {
+        using var cmd = Opdracht("UPDATE tracks SET cover_leeg = 1 WHERE id = $id AND cover_id IS NULL");
+        cmd.Parameters.AddWithValue("$id", trackId);
+        cmd.ExecuteNonQuery();
+    }
+
+    void KoppelHoes(long trackId, byte[] bytes)
+    {
+        if (bytes.Length is <= 32 or > HoesLezer.MaxBytes)
+            return;
+        var sha = Convert.ToHexString(SHA256.HashData(bytes));
+        long coverId;
+        using (var sel = Opdracht("SELECT id FROM covers WHERE sha = $s"))
+        {
+            sel.Parameters.AddWithValue("$s", sha);
+            var bestaand = sel.ExecuteScalar();
+            if (bestaand is not null && bestaand is not DBNull)
+                coverId = Convert.ToInt64(bestaand, CultureInfo.InvariantCulture);
+            else
+            {
+                using var ins = Opdracht("INSERT INTO covers(sha, bytes) VALUES ($s, $b)");
+                ins.Parameters.AddWithValue("$s", sha);
+                var blob = ins.Parameters.Add("$b", SqliteType.Blob);
+                blob.Value = bytes;
+                ins.ExecuteNonQuery();
+                coverId = LaatsteId();
+            }
+        }
+
+        using var upd = Opdracht("UPDATE tracks SET cover_id = $c, cover_leeg = 0 WHERE id = $id");
+        upd.Parameters.AddWithValue("$c", coverId);
+        upd.Parameters.AddWithValue("$id", trackId);
+        upd.ExecuteNonQuery();
+    }
+
+    void RuimHoezenBinnen()
+    {
+        using var cmd = Opdracht("""
+            DELETE FROM covers
+            WHERE id NOT IN (SELECT cover_id FROM tracks WHERE cover_id IS NOT NULL)
+            """);
+        cmd.ExecuteNonQuery();
     }
 
     static void Vul(SqliteCommand cmd, long sourceId, TrackDraft concept)
@@ -935,7 +1046,7 @@ public sealed class LibraryDatabase : IDisposable
             t.duration_ms, t.bitrate, t.sample_rate, t.channels,
             t.title, t.artist, t.album_artist, t.album, t.genre, t.year, t.track_number, t.disc_number,
             t.composer, t.comment, t.rating, t.play_count, t.last_played_utc, t.date_added_utc,
-            t.missing, t.read_error, s.disk_name, s.disk_root
+            t.missing, t.read_error, s.disk_name, s.disk_root, t.cover_id
         FROM tracks t
         JOIN sources s ON s.id = t.source_id
         """;
@@ -944,8 +1055,11 @@ public sealed class LibraryDatabase : IDisposable
     {
         using var versieCmd = Opdracht("PRAGMA user_version");
         var versie = Convert.ToInt32(versieCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (versie >= 2)
+        if (versie >= 3)
+        {
+            ZorgCoverLeeg();
             return;
+        }
 
         if (versie == 1)
         {
@@ -955,6 +1069,12 @@ public sealed class LibraryDatabase : IDisposable
                 PRAGMA user_version = 2;
                 """);
             alter.ExecuteNonQuery();
+            versie = 2;
+        }
+
+        if (versie == 2)
+        {
+            MaakHoezen();
             return;
         }
 
@@ -968,6 +1088,12 @@ public sealed class LibraryDatabase : IDisposable
                 available INTEGER,
                 disk_name TEXT NOT NULL DEFAULT '',
                 disk_root TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE TABLE covers (
+                id INTEGER PRIMARY KEY,
+                sha TEXT NOT NULL UNIQUE,
+                bytes BLOB NOT NULL
             );
 
             CREATE TABLE tracks (
@@ -998,7 +1124,9 @@ public sealed class LibraryDatabase : IDisposable
                 last_played_utc TEXT,
                 date_added_utc TEXT NOT NULL,
                 missing INTEGER NOT NULL DEFAULT 0,
-                read_error TEXT
+                read_error TEXT,
+                cover_id INTEGER REFERENCES covers(id),
+                cover_leeg INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE INDEX idx_tracks_source ON tracks(source_id);
@@ -1032,9 +1160,34 @@ public sealed class LibraryDatabase : IDisposable
                 created_utc TEXT NOT NULL
             );
 
-            PRAGMA user_version = 2;
+            PRAGMA user_version = 3;
             """);
         cmd.ExecuteNonQuery();
+    }
+
+    void MaakHoezen()
+    {
+        using var cmd = Opdracht("""
+            CREATE TABLE IF NOT EXISTS covers (
+                id INTEGER PRIMARY KEY,
+                sha TEXT NOT NULL UNIQUE,
+                bytes BLOB NOT NULL
+            );
+            ALTER TABLE tracks ADD COLUMN cover_id INTEGER REFERENCES covers(id);
+            ALTER TABLE tracks ADD COLUMN cover_leeg INTEGER NOT NULL DEFAULT 0;
+            PRAGMA user_version = 3;
+            """);
+        cmd.ExecuteNonQuery();
+        ZorgCoverLeeg();
+    }
+
+    void ZorgCoverLeeg()
+    {
+        using var info = Opdracht("SELECT COUNT(*) FROM pragma_table_info('tracks') WHERE name = 'cover_leeg'");
+        if (Convert.ToInt32(info.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+            return;
+        using var alter = Opdracht("ALTER TABLE tracks ADD COLUMN cover_leeg INTEGER NOT NULL DEFAULT 0");
+        alter.ExecuteNonQuery();
     }
 
     int VolgendePositie(long playlistId)
@@ -1156,7 +1309,8 @@ public sealed class LibraryDatabase : IDisposable
         Missing = lezer.GetInt64(29) != 0,
         ReadError = lezer.IsDBNull(30) ? null : lezer.GetString(30),
         DiskName = SchijfVeld(lezer, 31, lezer.GetString(2)),
-        DiskRoot = SchijfVeld(lezer, 32, lezer.GetString(2), wortel: true)
+        DiskRoot = SchijfVeld(lezer, 32, lezer.GetString(2), wortel: true),
+        CoverId = lezer.FieldCount > 33 && !lezer.IsDBNull(33) ? lezer.GetInt64(33) : 0
     };
 
     static string SchijfVeld(SqliteDataReader lezer, int index, string bronPad, bool wortel = false)

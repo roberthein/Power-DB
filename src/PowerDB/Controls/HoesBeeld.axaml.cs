@@ -7,6 +7,9 @@ namespace PowerDB.Controls;
 
 public partial class HoesBeeld : UserControl
 {
+    public static readonly StyledProperty<long> CoverIdProperty =
+        AvaloniaProperty.Register<HoesBeeld, long>(nameof(CoverId));
+
     public static readonly StyledProperty<string?> PadProperty =
         AvaloniaProperty.Register<HoesBeeld, string?>(nameof(Pad));
 
@@ -21,6 +24,12 @@ public partial class HoesBeeld : UserControl
     public HoesBeeld()
     {
         InitializeComponent();
+    }
+
+    public long CoverId
+    {
+        get => GetValue(CoverIdProperty);
+        set => SetValue(CoverIdProperty, value);
     }
 
     public string? Pad
@@ -44,7 +53,7 @@ public partial class HoesBeeld : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == PadProperty)
+        if (change.Property == PadProperty || change.Property == CoverIdProperty)
             _ = Laad();
         else if (change.Property == LetterProperty)
             LetterBlok.Text = Letter;
@@ -64,14 +73,15 @@ public partial class HoesBeeld : UserControl
     async Task Laad()
     {
         var pad = Pad;
+        var coverId = CoverId;
         var generatie = Interlocked.Increment(ref _generatie);
-        if (string.IsNullOrWhiteSpace(pad))
+        if (coverId <= 0 && string.IsNullOrWhiteSpace(pad))
         {
             Toon(null);
             return;
         }
 
-        var bytes = await Task.Run(() => HoesCache.Lees(pad));
+        var bytes = await Task.Run(() => HoesCache.Lees(coverId, pad));
         if (generatie != _generatie)
             return;
         if (bytes is not { Length: > 32 })

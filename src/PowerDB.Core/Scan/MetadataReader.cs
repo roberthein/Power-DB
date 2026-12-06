@@ -35,6 +35,7 @@ public static class MetadataReader
         if (titel.Length == 0)
             titel = Path.GetFileNameWithoutExtension(info.Name);
 
+        var hoes = HoesLezer.UitTags(bestand);
         int duur = 0;
         int? bitrate = null;
         int? sampleRate = null;
@@ -52,7 +53,7 @@ public static class MetadataReader
         }
         catch (Exception ex)
         {
-            return ZonderTags(info) with { ReadError = ex.Message, Title = titel, Artist = artiest, AlbumArtist = albumArtiest };
+            return ZonderTags(info) with { ReadError = ex.Message, Title = titel, Artist = artiest, AlbumArtist = albumArtiest, Cover = hoes };
         }
 
         if (duur <= 0)
@@ -81,7 +82,8 @@ public static class MetadataReader
             DiscNumber = tag.Disc == 0 ? null : (int)tag.Disc,
             Composer = Knip(Schoon(tag.FirstComposer)),
             Comment = Knip(Schoon(tag.Comment), 4000),
-            ReadError = null
+            ReadError = null,
+            Cover = hoes
         };
     }
 
@@ -115,6 +117,8 @@ public static class MetadataReader
 
 public static class HoesLezer
 {
+    public const int MaxBytes = 4_000_000;
+
     public static byte[]? Probeer(string pad)
     {
         if (!File.Exists(pad))
@@ -122,12 +126,24 @@ public static class HoesLezer
         try
         {
             using var bestand = TagLib.File.Create(pad);
+            return UitTags(bestand);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static byte[]? UitTags(TagLib.File bestand)
+    {
+        try
+        {
             var plaatjes = bestand.Tag.Pictures;
             if (plaatjes is null || plaatjes.Length == 0)
                 return null;
             var plaat = plaatjes.FirstOrDefault(p => p.Type == TagLib.PictureType.FrontCover) ?? plaatjes[0];
             var data = plaat.Data?.Data;
-            return data is { Length: > 32 } ? data : null;
+            return data is { Length: > 32 and <= MaxBytes } ? data : null;
         }
         catch
         {

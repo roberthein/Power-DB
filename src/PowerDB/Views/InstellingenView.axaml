@@ -71,7 +71,7 @@
                 <TextBlock Text="{Binding Hoofd.RecordsTekst}"/>
                 <TextBlock Text="{Binding Hoofd.NummersTekst}"/>
                 <TextBlock Text="{Binding Hoofd.AlbumsTekst}"/>
-                <TextBlock Text="Hoezen worden uit het bestand gelezen zolang het bereikbaar is. Power DB kopieert geen muziek en bewaart geen hoezen." TextWrapping="Wrap"/>
+                <TextBlock Text="Een hoes die bij het inlezen in het bestand zat, blijft in de database. Die zie je ook als de schijf later niet is aangesloten. Power DB kopieert de muziek zelf niet." TextWrapping="Wrap"/>
                 <TextBlock Text="Beoordelingen, afspeelbeurten en afspeellijsten staan alleen in deze database. Power DB schrijft niets terug in de muziekbestanden." TextWrapping="Wrap"/>
                 <TextBlock Text="Een kopie neemt die gegevens mee naar een andere computer. De muziek zelf blijft op de schijf. Als het pad daar anders begint, vul je bij het inlezen het oude en het nieuwe begin in." TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -86,7 +86,7 @@
                 <TextBlock Text="Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld. Mediatoetsen werken als het toetsenbord ze heeft." TextWrapping="Wrap"/>
             </StackPanel>
 
-            <TextBlock Text="Power DB 1.0 · door Henk Hooijmans" Foreground="{DynamicResource ZachtBrush}"/>
+            <TextBlock Text="Power DB 1.0.1 · door Henk Hooijmans" Foreground="{DynamicResource ZachtBrush}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -156,6 +156,63 @@ public class BibliotheekTests : IDisposable
         File.Delete(pad);
         Assert.Null(HoesLezer.Probeer(pad));
     }
+
+    [Fact]
+    public async Task Hoezen_blijven_in_de_database_als_het_bestand_weg_is()
+    {
+        var map = Path.Combine(_map, "hoezen");
+        Directory.CreateDirectory(map);
+        var een = Path.Combine(map, "een.wav");
+        var twee = Path.Combine(map, "twee.wav");
+        Wav.Schrijf(een);
+        Wav.Schrijf(twee);
+        Wav.Tag(een, "Een", "Cees", "Plaat", "Soul", 1999, 1, metHoes: true);
+        Wav.Tag(twee, "Twee", "Cees", "Plaat", "Soul", 1999, 2, metHoes: true);
+
+        var dbPad = Path.Combine(_map, "hoezen.db");
+        byte[] bytes;
+        long coverId;
+        using (var db = new LibraryDatabase(dbPad))
+        {
+            var bron = db.VoegBron(Paden.Sleutel(map), "hoezen");
+            await new LibraryScanner(db).ScanAsync(bron, null, CancellationToken.None);
+            var tracks = db.AlleTracks().OrderBy(t => t.TrackNumber).ToList();
+            Assert.Equal(2, tracks.Count);
+            Assert.True(tracks[0].CoverId > 0);
+            Assert.Equal(tracks[0].CoverId, tracks[1].CoverId);
+            coverId = tracks[0].CoverId;
+            bytes = db.LeesHoes(coverId)!;
+            Assert.True(bytes.Length > 32);
+        }
+
+        File.Delete(een);
+        File.Delete(twee);
+        using (var db = new LibraryDatabase(dbPad))
+        {
+            var track = Assert.Single(db.AlleTracks(), t => t.Title == "Een");
+            Assert.Equal(coverId, track.CoverId);
+            Assert.Equal(bytes, db.LeesHoes(track.CoverId));
+        }
+
+        await using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPad}"))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE tracks SET cover_id = NULL";
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        Wav.Schrijf(een);
+        Wav.Tag(een, "Een", "Cees", "Plaat", "Soul", 1999, 1, metHoes: true);
+        using (var db = new LibraryDatabase(dbPad))
+        {
+            Assert.True(db.HerstelHoezen() >= 1);
+            var track = Assert.Single(db.AlleTracks(), t => t.Title == "Een");
+            Assert.True(track.CoverId > 0);
+            Assert.Equal(bytes, db.LeesHoes(track.CoverId));
+            Assert.Equal(0, Assert.Single(db.AlleTracks(), t => t.Title == "Twee").CoverId);
+        }
+    }
 }
 
 sealed class SyncVoortgang : IProgress<ScanProgress>
