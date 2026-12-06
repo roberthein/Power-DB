@@ -14,25 +14,25 @@
         FontSize="{Binding Uiterlijk.Lettergrootte}">
     <Panel>
         <Grid ColumnDefinitions="248,*" RowDefinitions="*,Auto">
-            <Border Background="White"
-                    BorderBrush="#E4E4E4"
+            <Border Background="{DynamicResource MenuBrush}"
+                    BorderBrush="{DynamicResource MenuLijnBrush}"
                     BorderThickness="0,0,1,0"
                     Padding="12,14">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="6,2,6,18">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Image Source="/Assets/icoon.png" Width="28" Height="28"/>
-                            <TextBlock Text="Power DB" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Foreground="#111111"/>
+                            <TextBlock Text="Power DB" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Foreground="{DynamicResource MenuInktBrush}"/>
                         </StackPanel>
-                        <TextBlock Text="door Henk Hooijmans" FontSize="12" Margin="36,0,0,0" Foreground="#666666"/>
+                        <TextBlock Text="door Henk Hooijmans" FontSize="12" Margin="36,0,0,0" Foreground="{DynamicResource MenuZachtBrush}"/>
                         <WrapPanel Margin="4,12,4,0">
                             <TextBlock Text="{Binding RecordsTekst}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" Margin="0,0,10,2"/>
-                            <TextBlock Text="{Binding NummersTekst}" Foreground="#111111" Margin="0,0,10,2"/>
-                            <TextBlock Text="{Binding AlbumsTekst}" Foreground="#111111" Margin="0,0,0,2"/>
+                            <TextBlock Text="{Binding NummersTekst}" Foreground="{DynamicResource MenuInktBrush}" Margin="0,0,10,2"/>
+                            <TextBlock Text="{Binding AlbumsTekst}" Foreground="{DynamicResource MenuInktBrush}" Margin="0,0,0,2"/>
                         </WrapPanel>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="4,12,4,4">
-                        <TextBox Classes="menu" Text="{Binding PadTekst}" PlaceholderText="Map of schijf"/>
+                        <TextBox Text="{Binding PadTekst}" PlaceholderText="Map of schijf"/>
                         <TextBlock Text="{Binding PadMelding}"
                                    Foreground="{DynamicResource MeldingBrush}"
                                    TextWrapping="Wrap"
