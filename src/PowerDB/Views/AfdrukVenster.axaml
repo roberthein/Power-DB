@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PowerDB.Views.AfdrukVenster"
+        Title="Afdrukken"
+        Width="780"
+        Height="900"
+        MinWidth="640"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PapierBrush}"
+        Foreground="{DynamicResource InktBrush}">
+    <DockPanel Margin="22">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,16,0,0">
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource MeldingBrush}"/>
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="Printer" VerticalAlignment="Center" FontSize="16"/>
+                <ComboBox x:Name="PrinterKeuze" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="36"/>
+                <Button Grid.Column="2" Classes="tekst" Content="Annuleren" Click="Annuleer" IsCancel="True"/>
+                <Button x:Name="AfdrukKnop" Grid.Column="3" Classes="start" Content="Afdrukken" Click="Afdrukken" IsEnabled="False" IsDefault="True"/>
+            </Grid>
+        </StackPanel>
+        <TextBlock x:Name="Kop" DockPanel.Dock="Top" FontSize="28" FontWeight="Bold" Margin="0,0,0,14"/>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Vellen" Spacing="18" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

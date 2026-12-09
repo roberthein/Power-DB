@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\icoon.ico</ApplicationIcon>
     <AssemblyName>PowerDB</AssemblyName>
     <RootNamespace>PowerDB</RootNamespace>
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <Product>Power DB</Product>
     <Company>Henk Hooijmans</Company>
     <Description>Power DB — door Henk Hooijmans</Description>
@@ -28,6 +28,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>

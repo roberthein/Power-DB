@@ -22,10 +22,12 @@ public partial class TrackTabel : UserControl
     bool _bezigKolom;
     bool _gekoppeld;
     TabelOpslag? _tabel;
+    List<TrackRij>? _selectieVoorMenu;
 
     public TrackTabel()
     {
         InitializeComponent();
+        Grid.AddHandler(PointerPressedEvent, OpRechterDruk, RoutingStrategies.Tunnel);
         Grid.ColumnReordered += (_, _) =>
         {
             if (!_pastToe)
@@ -101,6 +103,17 @@ public partial class TrackTabel : UserControl
         e.Handled = true;
     }
 
+    void OpRechterDruk(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(Grid).Properties.IsRightButtonPressed)
+            return;
+        var rij = (e.Source as Visual)?.FindAncestorOfType<DataGridRow>();
+        if (rij?.DataContext is not TrackRij track)
+            return;
+        var gekozen = Grid.SelectedItems.OfType<TrackRij>().ToList();
+        _selectieVoorMenu = gekozen.Contains(track) ? gekozen : null;
+    }
+
     void OpContext(object? sender, ContextRequestedEventArgs e)
     {
         if (DataContext is not ITrackScherm scherm)
@@ -112,11 +125,26 @@ public partial class TrackTabel : UserControl
             return;
         }
 
-        var gekozen = Grid.SelectedItems.OfType<TrackRij>().ToList();
+        var vastgehouden = _selectieVoorMenu;
+        _selectieVoorMenu = null;
+        var gekozen = vastgehouden is not null && vastgehouden.Contains(track)
+            ? vastgehouden.ToList()
+            : Grid.SelectedItems.OfType<TrackRij>().ToList();
         if (!gekozen.Contains(track))
         {
             Grid.SelectedItem = track;
             gekozen = [track];
+        }
+
+        if (Grid.ItemsSource is TrackVenster venster)
+        {
+            gekozen = gekozen
+                .OrderBy(rij =>
+                {
+                    var index = venster.IndexOf(rij);
+                    return index < 0 ? int.MaxValue : index;
+                })
+                .ToList();
         }
 
         var menu = new ContextMenu();
@@ -127,6 +155,8 @@ public partial class TrackTabel : UserControl
         menu.Items.Add(new Separator());
         menu.Items.Add(SterrenMenu(scherm, gekozen));
         menu.Items.Add(LijstMenu(scherm, gekozen));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item(AfdrukKop(gekozen.Count), () => scherm.Acties.Afdrukken(gekozen)));
         menu.Open(rij);
         e.Handled = true;
     }
@@ -172,6 +202,9 @@ public partial class TrackTabel : UserControl
         menu.Items.Add(Item("Nieuwe afspeellijst…", () => scherm.Acties.NieuweAfspeellijst(gekozen)));
         return menu;
     }
+
+    static string AfdrukKop(int aantal) =>
+        aantal == 1 ? "Afdrukken…" : "Afdrukken (" + Nl.Getal(aantal) + ")…";
 
     static MenuItem Item(string kop, Action actie) =>
         new() { Header = kop, Command = new RelayCommand(actie) };

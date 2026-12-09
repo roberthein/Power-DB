@@ -345,6 +345,18 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public void NieuweAfspeellijst(IReadOnlyList<TrackRij> gekozen) =>
         Afspeellijsten.MaakMet(gekozen.Select(r => r.Id).ToList());
 
+    public async void Afdrukken(IReadOnlyList<TrackRij> gekozen)
+    {
+        var regels = new List<AfdrukRegel>();
+        foreach (var rij in gekozen)
+        {
+            var titel = string.IsNullOrWhiteSpace(rij.Titel) ? rij.Bestandsnaam : rij.Titel.Trim();
+            regels.Add(new AfdrukRegel(titel, rij.Artiest.Trim(), rij.Album.Trim(), rij.DuurTekst));
+        }
+
+        await Dialogen.Afdrukken(regels);
+    }
+
     public void Sluit()
     {
         _beschikbaarTimer.Stop();

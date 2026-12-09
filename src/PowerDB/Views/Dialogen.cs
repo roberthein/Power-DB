@@ -52,6 +52,15 @@ public static class Dialogen
         return await venster.ShowDialog<VerhuisKeuze?>(eigenaar);
     }
 
+    public static async Task Afdrukken(IReadOnlyList<AfdrukRegel> regels)
+    {
+        var eigenaar = Eigenaar();
+        if (eigenaar is null || regels.Count == 0)
+            return;
+        var venster = new AfdrukVenster(regels);
+        await venster.ShowDialog(eigenaar);
+    }
+
     public static async Task<bool> Bevestig(string titel, string tekst, string knop)
     {
         var eigenaar = Eigenaar();

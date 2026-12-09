@@ -197,6 +197,7 @@ public interface ITrackActies
     IReadOnlyList<(long Id, string Naam)> LijstNamen();
     void NaarAfspeellijst(long id, IReadOnlyList<TrackRij> gekozen);
     void NieuweAfspeellijst(IReadOnlyList<TrackRij> gekozen);
+    void Afdrukken(IReadOnlyList<TrackRij> gekozen);
 }
 
 public interface ITrackScherm
