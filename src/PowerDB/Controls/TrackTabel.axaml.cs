@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using PowerDB.Core;
 using PowerDB.ViewModels;
 
 namespace PowerDB.Controls;
@@ -17,14 +18,25 @@ public partial class TrackTabel : UserControl
 
     readonly DispatcherTimer _breedteTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     bool _pastToe;
+    bool _bewaart;
     bool _bezigKolom;
     bool _gekoppeld;
+    TabelOpslag? _tabel;
 
     public TrackTabel()
     {
         InitializeComponent();
+        Grid.ColumnReordered += (_, _) =>
+        {
+            if (!_pastToe)
+                BewaarIndeling();
+        };
         _breedteTimer.Tick += BewaarBreedtes;
-        DataContextChanged += (_, _) => PasIndeling();
+        DataContextChanged += (_, _) =>
+        {
+            KoppelTabel();
+            PasIndeling();
+        };
         AttachedToVisualTree += (_, _) =>
         {
             if (!_gekoppeld)
@@ -169,7 +181,7 @@ public partial class TrackTabel : UserControl
         if (sender is not Control knop)
             return;
         var paneel = new StackPanel { Spacing = 4, MinWidth = 180, Margin = new Thickness(12) };
-        foreach (var kolom in Grid.Columns)
+        foreach (var kolom in Grid.Columns.OrderBy(c => c.DisplayIndex))
         {
             if (kolom.Tag is not string tag)
                 continue;
@@ -209,18 +221,53 @@ public partial class TrackTabel : UserControl
     void BewaarBreedtes(object? sender, EventArgs e)
     {
         _breedteTimer.Stop();
-        if (DataContext is not ITrackScherm scherm)
+        BewaarIndeling();
+    }
+
+    void KoppelTabel()
+    {
+        if (DataContext is not ITrackScherm scherm || scherm.Tabel == _tabel)
             return;
-        var kolommen = new List<(string Tag, double Breedte, bool Zichtbaar)>();
+        if (_tabel is not null)
+            _tabel.Gewijzigd -= OpTabel;
+        _tabel = scherm.Tabel;
+        _tabel.Gewijzigd += OpTabel;
+    }
+
+    void OpTabel()
+    {
+        if (_bewaart || _pastToe)
+            return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_bewaart)
+                PasIndeling();
+        });
+    }
+
+    void BewaarIndeling()
+    {
+        if (_bewaart || DataContext is not ITrackScherm scherm)
+            return;
+        var kolommen = new List<(string Tag, double Breedte, bool Zichtbaar, int Volgorde)>();
         foreach (var kolom in Grid.Columns)
         {
             if (kolom.Tag is not string tag || !kolom.Width.IsAbsolute)
                 continue;
-            kolommen.Add((tag, kolom.Width.Value, kolom.IsVisible));
+            kolommen.Add((tag, kolom.Width.Value, kolom.IsVisible, kolom.DisplayIndex));
         }
 
-        if (kolommen.Count > 0)
+        if (kolommen.Count == 0)
+            return;
+        _bewaart = true;
+        try
+        {
             scherm.Tabel.ZetKolommen(kolommen);
+        }
+        finally
+        {
+            _bewaart = false;
+        }
     }
 
     void BewaarKolom(DataGridColumn kolom)
@@ -239,11 +286,19 @@ public partial class TrackTabel : UserControl
         try
         {
             var verbergen = new List<DataGridColumn>();
+            var volgorde = new List<(DataGridColumn Kolom, int Plek, int Bron)>();
+            var bron = 0;
+            var heeftVolgorde = false;
             foreach (var kolom in Grid.Columns)
             {
                 if (kolom.Tag is not string tag)
                     continue;
                 var stand = scherm.Tabel.Kolommen.FirstOrDefault(k => k.Tag == tag);
+                var plek = stand?.Volgorde ?? bron;
+                if (stand?.Volgorde is not null)
+                    heeftVolgorde = true;
+                volgorde.Add((kolom, plek, bron));
+                bron++;
                 if (stand is null)
                     continue;
                 if (stand.Breedte >= kolom.MinWidth)
@@ -252,6 +307,23 @@ public partial class TrackTabel : UserControl
                     kolom.IsVisible = true;
                 else
                     verbergen.Add(kolom);
+            }
+
+            if (heeftVolgorde)
+            {
+                try
+                {
+                    var geordend = volgorde.OrderBy(v => v.Plek).ThenBy(v => v.Bron).ToList();
+                    for (var i = 0; i < geordend.Count; i++)
+                    {
+                        if (geordend[i].Kolom.DisplayIndex != i)
+                            geordend[i].Kolom.DisplayIndex = i;
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    // De tabel is zelf de kolommen aan het verplaatsen.
+                }
             }
 
             var blijven = Grid.Columns.Count(c => c.Tag is string && !verbergen.Contains(c));
@@ -283,7 +355,7 @@ public partial class TrackTabel : UserControl
         "laatst" => "Laatst",
         "toegevoegd" => "Toegevoegd",
         "status" => "Status",
-        "locatie" => "Bestand",
+        "locatie" => "Bestandsnaam",
         _ => tag
     };
 }

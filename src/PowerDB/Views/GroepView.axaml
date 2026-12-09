@@ -5,7 +5,7 @@
              x:Class="PowerDB.Views.GroepView"
              x:DataType="vm:GroepPaginaViewModel">
     <Panel>
-        <Grid IsVisible="{Binding IsLijst}" ColumnDefinitions="340,*">
+        <Grid IsVisible="{Binding IsLijst}" ColumnDefinitions="216,*">
             <Grid Grid.Column="0" RowDefinitions="Auto,*">
                 <TextBlock Text="{Binding Uitleg}"
                            TextWrapping="Wrap"
@@ -44,8 +44,8 @@
             </Border>
         </Grid>
 
-        <Grid IsVisible="{Binding IsRaster}" ColumnDefinitions="*,420">
-            <Grid Grid.Column="0" RowDefinitions="Auto,*">
+        <Grid IsVisible="{Binding IsRaster}" RowDefinitions="*,2.4*">
+            <Grid Grid.Row="0" Grid.RowSpan="{Binding RasterOverspanning}" RowDefinitions="Auto,*">
                 <TextBlock Text="{Binding Uitleg}"
                            TextWrapping="Wrap"
                            Margin="8,4,8,8"
@@ -70,10 +70,10 @@
                     </ListBox.Styles>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:GroepRij">
-                            <StackPanel Width="140" Margin="6" Spacing="6">
-                                <controls:HoesBeeld CoverId="{Binding CoverId}" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="128" Height="128"/>
+                            <StackPanel Width="112" Margin="4" Spacing="4">
+                                <controls:HoesBeeld CoverId="{Binding CoverId}" Pad="{Binding HoesPad}" Letter="{Binding Letter}" Width="104" Height="104"/>
                                 <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Subtitel}" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HeeftSubtitel}"/>
+                                <TextBlock Text="{Binding Subtitel}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HeeftSubtitel}"/>
                                 <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource ZachtBrush}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </DataTemplate>
@@ -89,8 +89,23 @@
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource ZachtBrush}"/>
             </Grid>
-            <Border Grid.Column="1" BorderBrush="{DynamicResource LijnBrush}" BorderThickness="1,0,0,0">
-                <controls:TrackTabel/>
+            <Border Grid.Row="1"
+                    Margin="0,8,0,0"
+                    BorderBrush="{DynamicResource LijnBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="0,8,0,0"
+                    IsVisible="{Binding HeeftSelectie}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="4,0,4,6" Spacing="1">
+                        <TextBlock Text="{Binding SelectieTitel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding SelectieSubtitel}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ZachtBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding HeeftSelectieSubtitel}"/>
+                    </StackPanel>
+                    <controls:TrackTabel/>
+                </DockPanel>
             </Border>
         </Grid>
     </Panel>

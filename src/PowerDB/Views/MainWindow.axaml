@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PowerDB.ViewModels"
         xmlns:views="using:PowerDB.Views"
+        xmlns:controls="using:PowerDB.Controls"
         x:Class="PowerDB.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{Binding Speler.VensterTitel}"
@@ -13,100 +14,98 @@
         Foreground="{DynamicResource InktBrush}"
         FontSize="{Binding Uiterlijk.Lettergrootte}">
     <Panel>
-        <Grid ColumnDefinitions="248,*" RowDefinitions="*,Auto">
-            <Border Background="{DynamicResource MenuBrush}"
-                    BorderBrush="{DynamicResource MenuLijnBrush}"
-                    BorderThickness="0,0,1,0"
-                    Padding="12,14">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="6,2,6,18">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Image Source="/Assets/icoon.png" Width="28" Height="28"/>
-                            <TextBlock Text="Power DB" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Foreground="{DynamicResource MenuInktBrush}"/>
-                        </StackPanel>
-                        <TextBlock Text="door Henk Hooijmans" FontSize="12" Margin="36,0,0,0" Foreground="{DynamicResource MenuZachtBrush}"/>
-                        <WrapPanel Margin="4,12,4,0">
-                            <TextBlock Text="{Binding RecordsTekst}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" Margin="0,0,10,2"/>
-                            <TextBlock Text="{Binding NummersTekst}" Foreground="{DynamicResource MenuInktBrush}" Margin="0,0,10,2"/>
-                            <TextBlock Text="{Binding AlbumsTekst}" Foreground="{DynamicResource MenuInktBrush}" Margin="0,0,0,2"/>
-                        </WrapPanel>
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+            <Grid Margin="16,10,16,8" ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Image Source="/Assets/icoon.png" Width="26" Height="26"/>
+                    <StackPanel VerticalAlignment="Center" Spacing="0">
+                        <TextBlock Text="Power DB" FontWeight="SemiBold" FontSize="15"/>
+                        <TextBlock Text="door Henk Hooijmans" FontSize="11" Foreground="{DynamicResource ZachtBrush}"/>
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="4,12,4,4">
-                        <TextBox Text="{Binding PadTekst}" PlaceholderText="Map of schijf"/>
-                        <TextBlock Text="{Binding PadMelding}"
-                                   Foreground="{DynamicResource MeldingBrush}"
-                                   TextWrapping="Wrap"
-                                   MaxHeight="48"
-                                   FontSize="12"
-                                   IsVisible="{Binding HeeftPadMelding}"/>
-                        <Button Classes="start"
-                                Content="Toevoegen"
-                                Command="{Binding PadToevoegenCommand}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                Padding="10,8"/>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button Classes="menu"
-                                    Content="Bladeren"
-                                    Command="{Binding BladerenCommand}"/>
-                            <Button Grid.Column="1"
-                                    Classes="menu"
-                                    Content="Schijf"
-                                    Command="{Binding KiesSchijfCommand}"/>
-                        </Grid>
-                    </StackPanel>
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Spacing="2">
-                            <Button Classes="nav" Classes.actief="{Binding IsNummers}" Content="Nummers" Command="{Binding GaNaarCommand}" CommandParameter="Nummers"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsAlbums}" Content="Albums" Command="{Binding GaNaarCommand}" CommandParameter="Albums"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsArtiesten}" Content="Artiesten" Command="{Binding GaNaarCommand}" CommandParameter="Artiesten"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsGenres}" Content="Genres" Command="{Binding GaNaarCommand}" CommandParameter="Genres"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsMappen}" Content="Mappen" Command="{Binding GaNaarCommand}" CommandParameter="Mappen"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsSelecties}" Content="Selecties" Command="{Binding GaNaarCommand}" CommandParameter="Selecties"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsAfspeellijsten}" Content="Afspeellijsten" Command="{Binding GaNaarCommand}" CommandParameter="Afspeellijsten"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsDuplicaten}" Content="Duplicaten" Command="{Binding GaNaarCommand}" CommandParameter="Duplicaten"/>
-                            <Button Classes="nav" Classes.actief="{Binding IsInstellingen}" Content="Instellingen" Command="{Binding GaNaarCommand}" CommandParameter="Instellingen"/>
-                        </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
-
-            <Grid Grid.Column="1" Margin="20,16,20,8" RowDefinitions="Auto,Auto,*">
-                <Grid ColumnDefinitions="*,260">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Kop}" FontSize="22" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Teller}" Foreground="{DynamicResource ZachtBrush}" FontSize="12" IsVisible="{Binding HeeftTeller}"/>
-                    </StackPanel>
-                    <TextBox x:Name="ZoekVeld" Grid.Column="1" Text="{Binding Zoek}" PlaceholderText="Zoeken" IsVisible="{Binding !IsInstellingen}" VerticalAlignment="Center"/>
-                </Grid>
-                <StackPanel Grid.Row="1" Spacing="4" Margin="0,10,0,8">
-                    <TextBlock Text="{Binding ScanMelding}"
-                               Foreground="{DynamicResource MeldingBrush}"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding HeeftScanMelding}"/>
                 </StackPanel>
-                <Panel Grid.Row="2">
-                    <Panel IsVisible="{Binding IsNummers}"><views:NummersView DataContext="{Binding Nummers}"/></Panel>
-                    <Panel IsVisible="{Binding IsAlbums}"><views:GroepView DataContext="{Binding Albums}"/></Panel>
-                    <Panel IsVisible="{Binding IsArtiesten}"><views:GroepView DataContext="{Binding Artiesten}"/></Panel>
-                    <Panel IsVisible="{Binding IsGenres}"><views:GroepView DataContext="{Binding Genres}"/></Panel>
-                    <Panel IsVisible="{Binding IsMappen}"><views:GroepView DataContext="{Binding Mappen}"/></Panel>
-                    <Panel IsVisible="{Binding IsSelecties}"><views:GroepView DataContext="{Binding Selecties}"/></Panel>
-                    <Panel IsVisible="{Binding IsAfspeellijsten}"><views:AfspeellijstenView DataContext="{Binding Afspeellijsten}"/></Panel>
-                    <Panel IsVisible="{Binding IsDuplicaten}"><views:GroepView DataContext="{Binding Duplicaten}"/></Panel>
-                    <Panel IsVisible="{Binding IsInstellingen}"><views:InstellingenView DataContext="{Binding Instellingen}"/></Panel>
-                    <Border Background="{DynamicResource PapierBrush}" IsVisible="{Binding !Geladen}">
-                        <TextBlock Text="Database laden…"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource ZachtBrush}"/>
-                    </Border>
-                </Panel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                    <TextBlock Text="{Binding RecordsTekst}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding NummersTekst}"/>
+                    <TextBlock Text="{Binding AlbumsTekst}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBox x:Name="ZoekVeld" Text="{Binding Zoek}" PlaceholderText="Zoeken" Width="220" IsVisible="{Binding !IsInstellingen}" VerticalAlignment="Center"/>
+                    <Button Classes="start" Content="Toevoegen" Padding="14,8" VerticalAlignment="Center">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Width="380" Spacing="8">
+                                    <TextBlock Text="Map of schijf" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Power DB leest alles, ook in submappen. De bestanden blijven waar ze zijn."
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource ZachtBrush}"/>
+                                    <TextBox Text="{Binding PadTekst}" PlaceholderText="D:\Muziek, \\nas\muziek of /Volumes/Muziek"/>
+                                    <TextBlock Text="{Binding PadMelding}"
+                                               Foreground="{DynamicResource MeldingBrush}"
+                                               TextWrapping="Wrap"
+                                               IsVisible="{Binding HeeftPadMelding}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="tekst" Content="Bladeren" Command="{Binding BladerenCommand}"/>
+                                        <Button Classes="tekst" Content="Schijf" Command="{Binding KiesSchijfCommand}"/>
+                                        <Button Classes="start" Content="Toevoegen" Command="{Binding PadToevoegenCommand}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
             </Grid>
 
-            <views:SpelerBalk Grid.Row="1" Grid.ColumnSpan="2" DataContext="{Binding Speler}"/>
+            <controls:SegmentKeuze Grid.Row="1" Margin="16,0,16,8" Gekozen="{Binding SchermNaam}"/>
+
+            <StackPanel Grid.Row="2" Margin="16,0,16,6" Spacing="6">
+                <Border Background="{DynamicResource ZijdeBrush}"
+                        CornerRadius="8"
+                        Padding="12,8"
+                        IsVisible="{Binding !Geladen}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Panel Width="18" Height="18" VerticalAlignment="Center">
+                            <Ellipse Stroke="{DynamicResource LijnBrush}" StrokeThickness="2.5"/>
+                            <Ellipse Classes="draai"
+                                     Stroke="{DynamicResource AccentBrush}"
+                                     StrokeThickness="2.5"
+                                     StrokeDashArray="8,14"
+                                     StrokeLineCap="Round"
+                                     RenderTransformOrigin="50%,50%">
+                                <Ellipse.RenderTransform>
+                                    <RotateTransform Angle="0"/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Panel>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="Database laden" FontWeight="SemiBold"/>
+                            <TextBlock Text="Je kunt al wisselen van scherm. De nummers verschijnen zodra de database klaar is."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource ZachtBrush}"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <TextBlock Text="{Binding ScanMelding}"
+                           Foreground="{DynamicResource MeldingBrush}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HeeftScanMelding}"/>
+            </StackPanel>
+
+            <Panel Grid.Row="3" Margin="12,0,12,8">
+                <Panel IsVisible="{Binding IsBestandsnaam}"><views:NummersView DataContext="{Binding Bestanden}"/></Panel>
+                <Panel IsVisible="{Binding IsNummers}"><views:NummersView DataContext="{Binding Nummers}"/></Panel>
+                <Panel IsVisible="{Binding IsAlbums}"><views:GroepView DataContext="{Binding Albums}"/></Panel>
+                <Panel IsVisible="{Binding IsArtiesten}"><views:GroepView DataContext="{Binding Artiesten}"/></Panel>
+                <Panel IsVisible="{Binding IsGenres}"><views:GroepView DataContext="{Binding Genres}"/></Panel>
+                <Panel IsVisible="{Binding IsMappen}"><views:GroepView DataContext="{Binding Mappen}"/></Panel>
+                <Panel IsVisible="{Binding IsSelecties}"><views:GroepView DataContext="{Binding Selecties}"/></Panel>
+                <Panel IsVisible="{Binding IsAfspeellijsten}"><views:AfspeellijstenView DataContext="{Binding Afspeellijsten}"/></Panel>
+                <Panel IsVisible="{Binding IsDuplicaten}"><views:GroepView DataContext="{Binding Duplicaten}"/></Panel>
+                <Panel IsVisible="{Binding IsInstellingen}"><views:InstellingenView DataContext="{Binding Instellingen}"/></Panel>
+            </Panel>
+
+            <views:SpelerBalk Grid.Row="4" DataContext="{Binding Speler}"/>
         </Grid>
-        <views:StartScherm IsVisible="{Binding ToonStart}"/>
         <Panel IsVisible="{Binding Bezig}" Background="#99000000">
             <Border HorizontalAlignment="Center"
                     VerticalAlignment="Center"

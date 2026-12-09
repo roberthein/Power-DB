@@ -12,20 +12,33 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
     bool _af;
     int _generatie;
 
-    public NummersViewModel(BibliotheekStaat staat, ITrackActies acties, MainViewModel hoofd, TabelOpslag tabel)
+    public NummersViewModel(
+        BibliotheekStaat staat,
+        ITrackActies acties,
+        MainViewModel hoofd,
+        TabelOpslag tabel,
+        string sleutel,
+        string standaardKolom,
+        string leegTitel,
+        string leegUitleg)
     {
         _staat = staat;
         Acties = acties;
         Hoofd = hoofd;
         Tabel = tabel;
+        SorteerSleutel = sleutel;
+        LeegTitel = leegTitel;
+        LeegUitleg = leegUitleg;
         Rijen = new TrackVenster(staat, []);
-        (_kolom, _af) = tabel.SorteerVan(SorteerSleutel, "standaard", false);
+        (_kolom, _af) = tabel.SorteerVan(SorteerSleutel, standaardKolom, false);
     }
 
     public ITrackActies Acties { get; }
     public MainViewModel Hoofd { get; }
     public TabelOpslag Tabel { get; }
-    public string SorteerSleutel => "nummers";
+    public string SorteerSleutel { get; }
+    public string LeegTitel { get; }
+    public string LeegUitleg { get; }
     public bool KanSorteren => true;
     public TrackRij? GekozenRij { get; set; }
     public long SelecteerId { get; set; }

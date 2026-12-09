@@ -7,6 +7,7 @@ public sealed class KolomStand
     public string Tag { get; set; } = "";
     public double Breedte { get; set; }
     public bool Zichtbaar { get; set; } = true;
+    public int? Volgorde { get; set; }
 }
 
 public sealed class SorteerStand
@@ -41,10 +42,10 @@ public sealed class TabelOpslag
         Bewaar();
     }
 
-    public void ZetKolommen(IEnumerable<(string Tag, double Breedte, bool Zichtbaar)> kolommen)
+    public void ZetKolommen(IEnumerable<(string Tag, double Breedte, bool Zichtbaar, int Volgorde)> kolommen)
     {
-        foreach (var (tag, breedte, zichtbaar) in kolommen)
-            SchrijfKolom(tag, breedte, zichtbaar);
+        foreach (var (tag, breedte, zichtbaar, volgorde) in kolommen)
+            SchrijfKolom(tag, breedte, zichtbaar, volgorde);
         Bewaar();
     }
 
@@ -68,20 +69,34 @@ public sealed class TabelOpslag
         Bewaar();
     }
 
-    void SchrijfKolom(string tag, double breedte, bool zichtbaar)
+    void SchrijfKolom(string tag, double breedte, bool zichtbaar, int? volgorde = null)
     {
         var bestaand = _geheugen.Kolommen.FirstOrDefault(k => k.Tag == tag);
         if (bestaand is null)
         {
-            _geheugen.Kolommen.Add(new KolomStand { Tag = tag, Breedte = breedte, Zichtbaar = zichtbaar });
+            _geheugen.Kolommen.Add(new KolomStand
+            {
+                Tag = tag,
+                Breedte = breedte,
+                Zichtbaar = zichtbaar,
+                Volgorde = volgorde
+            });
             return;
         }
 
         bestaand.Breedte = breedte;
         bestaand.Zichtbaar = zichtbaar;
+        if (volgorde is not null)
+            bestaand.Volgorde = volgorde;
     }
 
-    void Bewaar() => _db.SchrijfInstelling("tabel", JsonSerializer.Serialize(_geheugen));
+    public event Action? Gewijzigd;
+
+    void Bewaar()
+    {
+        _db.SchrijfInstelling("tabel", JsonSerializer.Serialize(_geheugen));
+        Gewijzigd?.Invoke();
+    }
 
     TabelGeheugen Lees()
     {

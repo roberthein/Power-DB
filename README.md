@@ -2,7 +2,7 @@
 
 Power DB is een database voor de muziek op één computer, door Henk Hooijmans. Je wijst een map of een hele schijf aan. Power DB leest die plek met alle submappen, en de bestanden blijven waar ze zijn. De database onthoudt de gegevens, het pad, beoordelingen, afspeelbeurten en afspeellijsten.
 
-De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu links volgt het thema: wit in licht, donker in donker. Licht en donker hebben elk één blauw.
+De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu staat als balk bovenaan en volgt het thema. Licht en donker hebben elk één blauw. De app opent terwijl de database nog laadt.
 
 De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.5-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
 
@@ -10,14 +10,14 @@ De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberth
 
 ## Wat je ermee doet
 
-1. Open de database vanaf het startscherm. Daar zie je meteen hoeveel records, nummers en albums erin staan.
+1. Power DB opent meteen, ook terwijl de database nog laadt. Bovenaan zie je hoeveel records, nummers en albums erin staan. Bestandsnaam is het eerste scherm.
 2. Plak een pad (`D:\Muziek`, `\\nas\muziek` of `/Volumes/Muziek`), kies een map, of kies een schijf. Toevoegen leest alles, ook in submappen. Tijdens het schrijven naar de database blijft het importeerscherm in beeld.
-3. Zoek, sorteer en blader via Nummers, Albums, Artiesten, Genres, Mappen en Afspeellijsten. Het zoekveld filtert alleen het scherm waar je bent. Elk woord moet voorkomen; accenten en hoofdletters tellen niet mee.
+3. Zoek, sorteer en blader via de balk bovenaan: Bestandsnaam, Nummers, Albums, Artiesten, Genres, Mappen en Afspeellijsten. Het zoekveld filtert alleen het scherm waar je bent. Elk woord moet voorkomen; accenten en hoofdletters tellen niet mee.
 4. Dubbelklik een nummer om het af te spelen zolang de schijf bereikbaar is. Ontbreekt de schijf, dan blijft het nummer in de speler staan, met de hoes als die er is, en een melding noemt de schijf bij naam.
 5. Geef sterren, maak afspeellijsten en bekijk duplicaten. Power DB verwijdert geen muziekbestanden.
 6. Onder Instellingen pas je thema en tekstgrootte aan, lees je mappen opnieuw in, of haal je ontbrekende nummers uit de database. Daar bewaar je ook een kopie van de database, of lees je een kopie van een andere computer in.
 7. Selecties toont vijf sterren, nooit afgespeeld, onlangs toegevoegd, wat er nu bereikbaar is, en wat ontbreekt.
-8. Albums toont de hoezen als raster. Een hoes die bij het inlezen in het bestand zat, blijft in de database en is ook zichtbaar als de schijf later niet is aangesloten. Via Kolommen verberg je kolommen; breedte, zichtbaarheid en sortering blijven bewaard. Componist en cd-nummer komen uit de tags. Een nummer zonder albumtag krijgt de mapnaam. Ontbreekt de duur, dan rekent Power DB die uit het bestand.
+8. Albums toont de hoezen als raster, met de nummers over de volle breedte eronder. Een hoes die bij het inlezen in het bestand zat, blijft in de database en is ook zichtbaar als de schijf later niet is aangesloten. Via Kolommen verberg je kolommen, en je versleept een kolomkop om de volgorde te wijzigen. Bestandsnaam staat vooraan. Breedte, volgorde, zichtbaarheid en sortering blijven bewaard. Componist en cd-nummer komen uit de tags. Een nummer zonder albumtag krijgt de mapnaam. Ontbreekt de duur, dan rekent Power DB die uit het bestand.
 9. Onder Instellingen staat Bijwerken. Power DB kijkt bij het starten of GitHub een nieuwere Windows-versie heeft. Bij een privérepository gebruikt dat de aangemelde GitHub CLI. Bijwerken vervangt alleen het programma. De database en alles wat erin staat blijft staan.
 
 ![Nummers](docs/nummers.png)

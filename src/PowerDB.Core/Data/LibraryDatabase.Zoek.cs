@@ -508,7 +508,7 @@ public sealed partial class LibraryDatabase
             "album" => $"t.album COLLATE NOCASE {dir}, t.title COLLATE NOCASE, t.id",
             "genre" => $"t.genre COLLATE NOCASE {dir}, t.title COLLATE NOCASE, t.id",
             "formaat" => $"t.format COLLATE NOCASE {dir}, t.title COLLATE NOCASE, t.id",
-            "locatie" => $"t.file_path COLLATE NOCASE {dir}, t.id",
+            "locatie" => $"t.file_name COLLATE NOCASE {dir}, t.file_path COLLATE NOCASE, t.id",
             "duur" => $"t.duration_ms {dir}, t.id",
             "beoordeling" => $"t.rating {dir}, t.title COLLATE NOCASE, t.id",
             "afspeelbeurten" => $"t.play_count {dir}, t.title COLLATE NOCASE, t.id",

@@ -9,6 +9,14 @@ using PowerDB.Views;
 
 namespace PowerDB.ViewModels;
 
+public sealed class ProbleemRij
+{
+    public required string Naam { get; init; }
+    public required string Map { get; init; }
+    public required string Bericht { get; init; }
+    public bool HeeftMap => Map.Length > 0;
+}
+
 public sealed class BronRij
 {
     public long Id { get; init; }
@@ -64,7 +72,7 @@ public partial class InstellingenViewModel : ObservableObject
     public MainViewModel Hoofd { get; }
 
     [ObservableProperty] public partial ObservableCollection<BronRij> Bronnen { get; set; } = [];
-    [ObservableProperty] public partial ObservableCollection<string> Problemen { get; set; } = [];
+    [ObservableProperty] public partial ObservableCollection<ProbleemRij> Problemen { get; set; } = [];
     [ObservableProperty] public partial int TekstProcent { get; set; } = 100;
     [ObservableProperty] public partial bool IsLicht { get; set; }
     [ObservableProperty] public partial bool IsDonker { get; set; }
@@ -80,6 +88,9 @@ public partial class InstellingenViewModel : ObservableObject
         "Power DB kijkt bij het starten of GitHub een nieuwere versie heeft. Bijwerken vervangt alleen het programma en start opnieuw. De database en alle nummers, beoordelingen en afspeellijsten blijven staan.";
 
     public bool HeeftProblemen => Problemen.Count > 0;
+    public string ProbleemKop => Problemen.Count == 0
+        ? "Geen problemen bij het lezen."
+        : Nl.Aantal(Problemen.Count, "probleem bij het lezen.", "problemen bij het lezen.");
     public string TekstLabel => $"Tekstgrootte {TekstProcent}%";
     public string DatabaseTekst => "Bestand: " + DatabasePad;
 
@@ -114,14 +125,32 @@ public partial class InstellingenViewModel : ObservableObject
             InlezenCommand = new RelayCommand(() => _ = _inlezen(bron.Id)),
             VerwijderenCommand = new AsyncRelayCommand(() => VerwijderBron(bron.Id, bron.Label))
         }));
-        Problemen = new ObservableCollection<string>(_db.Problemen().Select(p => p.FilePath + " · " + p.Message));
+        Problemen = new ObservableCollection<ProbleemRij>(_db.Problemen().Select(NaarProbleem));
         var ontbrekend = _db.AantalOntbrekend();
         OntbrekendTekst = ontbrekend == 0
             ? "Geen ontbrekende nummers."
             : Nl.Aantal(ontbrekend, "nummer is niet gevonden bij de laatste scan.", "nummers zijn niet gevonden bij de laatste scan.");
         DatabasePad = _db.Pad;
         OnPropertyChanged(nameof(HeeftProblemen));
+        OnPropertyChanged(nameof(ProbleemKop));
         OnPropertyChanged(nameof(DatabaseTekst));
+    }
+
+    static ProbleemRij NaarProbleem(ScanIssue probleem)
+    {
+        var pad = probleem.FilePath;
+        var naam = Path.GetFileName(pad.Replace('\\', '/'));
+        var map = pad;
+        if (!string.IsNullOrEmpty(naam) && pad.EndsWith(naam, StringComparison.OrdinalIgnoreCase))
+            map = pad[..^naam.Length].TrimEnd('\\', '/', ' ');
+        if (string.IsNullOrEmpty(naam))
+            naam = pad;
+        return new ProbleemRij
+        {
+            Naam = naam,
+            Map = map == naam ? "" : map,
+            Bericht = probleem.Message
+        };
     }
 
     [RelayCommand]

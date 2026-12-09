@@ -19,6 +19,7 @@
               IsReadOnly="True"
               SelectionMode="Extended"
               CanUserSortColumns="True"
+              CanUserReorderColumns="True"
               HeadersVisibility="Column"
               GridLinesVisibility="Horizontal"
               HorizontalScrollBarVisibility="Auto"
@@ -28,6 +29,7 @@
               LoadingRow="OpRij"
               ContextRequested="OpContext">
         <DataGrid.Columns>
+            <DataGridTextColumn Header="Bestandsnaam" Binding="{Binding Bestandsnaam}" Tag="locatie" Width="220" MinWidth="140"/>
             <DataGridTextColumn Header="#" Binding="{Binding NummerTekst}" Tag="nummer" Width="56" MinWidth="48"/>
             <DataGridTextColumn Header="Cd" Binding="{Binding SchijfTekst}" Tag="cd" Width="84" MinWidth="72"/>
             <DataGridTextColumn Header="Titel" Binding="{Binding Titel}" Tag="titel" Width="220" MinWidth="140"/>
@@ -49,7 +51,6 @@
             <DataGridTextColumn Header="Laatst" Binding="{Binding LaatstTekst}" Tag="laatst" Width="124" MinWidth="100"/>
             <DataGridTextColumn Header="Toegevoegd" Binding="{Binding ToegevoegdTekst}" Tag="toegevoegd" Width="124" MinWidth="100"/>
             <DataGridTextColumn Header="Status" Binding="{Binding StatusTekst}" Tag="status" Width="150" MinWidth="120"/>
-            <DataGridTextColumn Header="Bestand" Binding="{Binding Bestandsnaam}" Tag="locatie" Width="180" MinWidth="120"/>
         </DataGrid.Columns>
     </DataGrid>
     </DockPanel>

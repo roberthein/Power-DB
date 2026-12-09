@@ -4,7 +4,7 @@
              xmlns:controls="using:PowerDB.Controls"
              x:Class="PowerDB.Views.AfspeellijstenView"
              x:DataType="vm:AfspeellijstenViewModel">
-    <Grid ColumnDefinitions="300,*">
+    <Grid ColumnDefinitions="216,*">
         <Grid Margin="8,0,8,8" RowDefinitions="*,Auto">
             <Grid>
                 <ListBox ItemsSource="{Binding Lijsten}" SelectedItem="{Binding Geselecteerd}">

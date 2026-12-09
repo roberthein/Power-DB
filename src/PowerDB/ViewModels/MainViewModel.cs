@@ -13,6 +13,7 @@ namespace PowerDB.ViewModels;
 
 public enum Scherm
 {
+    Bestandsnaam,
     Nummers,
     Albums,
     Artiesten,
@@ -50,7 +51,14 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Tabel = new TabelOpslag(_db);
         _engine = new LibVlcAfspeler();
         Speler = new SpelerViewModel(_engine, Staat, _db, Voorkeuren, Bewaar);
-        Nummers = new NummersViewModel(Staat, this, this, Tabel);
+        Bestanden = new NummersViewModel(
+            Staat, this, this, Tabel, "bestandsnaam", "locatie",
+            "Nog geen muziek in Power DB",
+            "Gebruik Toevoegen hierboven, of plak een pad naar een schijf of netwerkmap. De bestanden blijven waar ze zijn.");
+        Nummers = new NummersViewModel(
+            Staat, this, this, Tabel, "nummers", "standaard",
+            "Nog geen muziek in Power DB",
+            "Gebruik Toevoegen hierboven, of plak een pad naar een schijf of netwerkmap. De bestanden blijven waar ze zijn.");
         Albums = new GroepPaginaViewModel(GroepSoort.Albums, Staat, this, Tabel);
         Artiesten = new GroepPaginaViewModel(GroepSoort.Artiesten, Staat, this, Tabel);
         Genres = new GroepPaginaViewModel(GroepSoort.Genres, Staat, this, Tabel);
@@ -58,6 +66,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Selecties = new GroepPaginaViewModel(GroepSoort.Selecties, Staat, this, Tabel);
         Duplicaten = new GroepPaginaViewModel(GroepSoort.Duplicaten, Staat, this, Tabel);
         Afspeellijsten = new AfspeellijstenViewModel(_db, Staat, this, Tabel);
+        Bestanden.NaTeller = WerkTeller;
         Nummers.NaTeller = WerkTeller;
         Albums.NaTeller = WerkTeller;
         Artiesten.NaTeller = WerkTeller;
@@ -105,6 +114,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public BibliotheekStaat Staat { get; }
     public TabelOpslag Tabel { get; }
     public SpelerViewModel Speler { get; }
+    public NummersViewModel Bestanden { get; }
     public NummersViewModel Nummers { get; }
     public GroepPaginaViewModel Albums { get; }
     public GroepPaginaViewModel Artiesten { get; }
@@ -115,10 +125,10 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public AfspeellijstenViewModel Afspeellijsten { get; }
     public InstellingenViewModel Instellingen { get; }
 
-    [ObservableProperty] public partial bool ToonStart { get; set; } = true;
+    [ObservableProperty] public partial bool ToonStart { get; set; }
     [ObservableProperty] public partial bool Geladen { get; set; }
     [ObservableProperty] public partial bool Bezig { get; set; }
-    [ObservableProperty] public partial Scherm Scherm { get; set; } = Scherm.Nummers;
+    [ObservableProperty] public partial Scherm Scherm { get; set; } = Scherm.Bestandsnaam;
     [ObservableProperty] public partial string Zoek { get; set; } = "";
     [ObservableProperty] public partial string PadTekst { get; set; } = "";
     [ObservableProperty] public partial string PadMelding { get; set; } = "";
@@ -138,6 +148,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public bool HeeftPadMelding => PadMelding.Length > 0;
     public bool HeeftScanMelding => ScanMelding.Length > 0;
     public bool HeeftTeller => Teller.Length > 0;
+    public bool IsBestandsnaam => Scherm == Scherm.Bestandsnaam;
     public bool IsNummers => Scherm == Scherm.Nummers;
     public bool IsAlbums => Scherm == Scherm.Albums;
     public bool IsArtiesten => Scherm == Scherm.Artiesten;
@@ -148,8 +159,11 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     public bool IsDuplicaten => Scherm == Scherm.Duplicaten;
     public bool IsInstellingen => Scherm == Scherm.Instellingen;
 
+    public string SchermNaam => Scherm.ToString();
+
     public string Kop => Scherm switch
     {
+        Scherm.Bestandsnaam => "Bestandsnaam",
         Scherm.Nummers => "Nummers",
         Scherm.Albums => "Albums",
         Scherm.Artiesten => "Artiesten",
@@ -167,7 +181,9 @@ public partial class MainViewModel : ObservableObject, ITrackActies
 
     partial void OnSchermChanged(Scherm value)
     {
+        OnPropertyChanged(nameof(IsBestandsnaam));
         OnPropertyChanged(nameof(IsNummers));
+        OnPropertyChanged(nameof(SchermNaam));
         OnPropertyChanged(nameof(IsAlbums));
         OnPropertyChanged(nameof(IsArtiesten));
         OnPropertyChanged(nameof(IsGenres));
@@ -177,7 +193,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         OnPropertyChanged(nameof(IsDuplicaten));
         OnPropertyChanged(nameof(IsInstellingen));
         OnPropertyChanged(nameof(Kop));
-        if (Geladen)
+        if (Bestanden is not null)
             PasZoek();
     }
 
@@ -490,6 +506,9 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     {
         switch (Scherm)
         {
+            case Scherm.Bestandsnaam:
+                Bestanden.ZetZoek(_zoekConcept);
+                break;
             case Scherm.Nummers:
                 Nummers.ZetZoek(_zoekConcept);
                 break;
@@ -524,6 +543,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     {
         Teller = Scherm switch
         {
+            Scherm.Bestandsnaam => Bestanden.Teller,
             Scherm.Nummers => Nummers.Teller,
             Scherm.Albums => Albums.Teller,
             Scherm.Artiesten => Artiesten.Teller,

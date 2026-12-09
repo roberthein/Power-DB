@@ -66,14 +66,31 @@
 
             <StackPanel Spacing="8">
                 <TextBlock Text="Problemen bij het lezen" Classes="kop"/>
-                <TextBlock Text="Geen problemen." Foreground="{DynamicResource ZachtBrush}" IsVisible="{Binding !HeeftProblemen}"/>
-                <ItemsControl ItemsSource="{Binding Problemen}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <TextBlock Text="{Binding ProbleemKop}" Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                <ScrollViewer MaxHeight="320"
+                              HorizontalScrollBarVisibility="Disabled"
+                              IsVisible="{Binding HeeftProblemen}">
+                    <ItemsControl ItemsSource="{Binding Problemen}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProbleemRij">
+                                <Border Background="{DynamicResource ZijdeBrush}"
+                                        CornerRadius="8"
+                                        Padding="12,10"
+                                        Margin="0,0,0,8">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Naam}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Bericht}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Map}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ZachtBrush}"
+                                                   TextWrapping="Wrap"
+                                                   IsVisible="{Binding HeeftMap}"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
             </StackPanel>
 
             <StackPanel Spacing="8">

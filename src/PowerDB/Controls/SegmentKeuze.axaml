@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PowerDB.ViewModels"
+             x:Class="PowerDB.Controls.SegmentKeuze"
+             x:DataType="vm:MainViewModel">
+    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="10" Padding="3">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <Panel x:Name="Veld">
+                <Border x:Name="Markering"
+                        Background="{DynamicResource MenuActiefBrush}"
+                        CornerRadius="8"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        IsHitTestVisible="False"
+                        Width="0"
+                        Height="0">
+                    <Border.RenderTransform>
+                        <TranslateTransform X="0" Y="0"/>
+                    </Border.RenderTransform>
+                    <Border.Transitions>
+                        <Transitions>
+                            <DoubleTransition Property="Width" Duration="0:0:0.18"/>
+                            <DoubleTransition Property="TranslateTransform.X" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                        </Transitions>
+                    </Border.Transitions>
+                </Border>
+                <StackPanel x:Name="Knoppen" Orientation="Horizontal">
+                    <Button Classes="seg" Classes.actief="{Binding IsBestandsnaam}" Content="Bestandsnaam" Command="{Binding GaNaarCommand}" CommandParameter="Bestandsnaam"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsNummers}" Content="Nummers" Command="{Binding GaNaarCommand}" CommandParameter="Nummers"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsAlbums}" Content="Albums" Command="{Binding GaNaarCommand}" CommandParameter="Albums"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsArtiesten}" Content="Artiesten" Command="{Binding GaNaarCommand}" CommandParameter="Artiesten"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsGenres}" Content="Genres" Command="{Binding GaNaarCommand}" CommandParameter="Genres"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsMappen}" Content="Mappen" Command="{Binding GaNaarCommand}" CommandParameter="Mappen"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsSelecties}" Content="Selecties" Command="{Binding GaNaarCommand}" CommandParameter="Selecties"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsAfspeellijsten}" Content="Afspeellijsten" Command="{Binding GaNaarCommand}" CommandParameter="Afspeellijsten"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsDuplicaten}" Content="Duplicaten" Command="{Binding GaNaarCommand}" CommandParameter="Duplicaten"/>
+                    <Button Classes="seg" Classes.actief="{Binding IsInstellingen}" Content="Instellingen" Command="{Binding GaNaarCommand}" CommandParameter="Instellingen"/>
+                </StackPanel>
+            </Panel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

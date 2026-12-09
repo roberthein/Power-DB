@@ -90,6 +90,11 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
     public bool HeeftUitleg => Uitleg.Length > 0;
     public string LeegTekst { get; }
     public Action? NaTeller { get; set; }
+    public bool HeeftSelectie => Geselecteerd is not null;
+    public int RasterOverspanning => HeeftSelectie ? 1 : 2;
+    public string SelectieTitel => Geselecteerd?.Titel ?? "";
+    public string SelectieSubtitel => Geselecteerd?.Subtitel ?? "";
+    public bool HeeftSelectieSubtitel => SelectieSubtitel.Length > 0;
 
     [ObservableProperty] public partial ObservableCollection<GroepRij> Groepen { get; set; } = [];
     [ObservableProperty] public partial GroepRij? Geselecteerd { get; set; }
@@ -111,6 +116,11 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
 
     partial void OnGeselecteerdChanged(GroepRij? value)
     {
+        OnPropertyChanged(nameof(HeeftSelectie));
+        OnPropertyChanged(nameof(RasterOverspanning));
+        OnPropertyChanged(nameof(SelectieTitel));
+        OnPropertyChanged(nameof(SelectieSubtitel));
+        OnPropertyChanged(nameof(HeeftSelectieSubtitel));
         if (_onderdruk)
             return;
         _ = LaadTracks();

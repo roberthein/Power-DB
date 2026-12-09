@@ -115,12 +115,17 @@ public class VerhuisTests : IDisposable
         using var db = new LibraryDatabase(Path.Combine(_map, "tabel.db"));
         var tabel = new TabelOpslag(db);
         tabel.ZetKolom("titel", 240, false);
+        tabel.ZetKolommen([("locatie", 220, true, 0), ("titel", 240, false, 3)]);
         tabel.ZetSorteer("nummers", "album", true);
 
         var opnieuw = new TabelOpslag(db);
         var kolom = Assert.Single(opnieuw.Kolommen, k => k.Tag == "titel");
         Assert.False(kolom.Zichtbaar);
         Assert.Equal(240, kolom.Breedte);
+        Assert.Equal(3, kolom.Volgorde);
+        var bestandsnaam = Assert.Single(opnieuw.Kolommen, k => k.Tag == "locatie");
+        Assert.Equal(0, bestandsnaam.Volgorde);
+        Assert.True(bestandsnaam.Zichtbaar);
         var (sorteer, af) = opnieuw.SorteerVan("nummers", "standaard", false);
         Assert.Equal("album", sorteer);
         Assert.True(af);
