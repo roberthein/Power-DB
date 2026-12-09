@@ -138,11 +138,12 @@ public sealed partial class LibraryDatabase : IDisposable
                   + (SELECT COUNT(*) FROM scan_issues)
                   + (SELECT COUNT(*) FROM covers),
                     (SELECT COUNT(*) FROM tracks),
-                    (SELECT COUNT(DISTINCT album) FROM tracks WHERE album <> '')
+                    (SELECT COUNT(DISTINCT album) FROM tracks WHERE album <> ''),
+                    (SELECT COUNT(DISTINCT artist) FROM tracks WHERE artist <> '')
                 """);
             using var lezer = cmd.ExecuteReader();
             lezer.Read();
-            return new DatabaseTotalen(lezer.GetInt64(0), lezer.GetInt64(1), lezer.GetInt64(2));
+            return new DatabaseTotalen(lezer.GetInt64(0), lezer.GetInt64(1), lezer.GetInt64(2), lezer.GetInt64(3));
         }
     }
 

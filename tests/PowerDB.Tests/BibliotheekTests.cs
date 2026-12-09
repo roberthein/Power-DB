@@ -88,6 +88,7 @@ public class BibliotheekTests : IDisposable
         var totalen = db.Totalen();
         Assert.Equal(3, totalen.Nummers);
         Assert.Equal(3, totalen.Albums);
+        Assert.Equal(2, totalen.Artiesten);
         Assert.True(totalen.Records > totalen.Nummers);
         var bron = db.Bron(bronId)!;
         Assert.False(string.IsNullOrWhiteSpace(bron.DiskName));

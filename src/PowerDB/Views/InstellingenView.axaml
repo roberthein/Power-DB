@@ -95,8 +95,8 @@
 
             <StackPanel Spacing="8">
                 <TextBlock Text="Database" Classes="kop"/>
-                <TextBlock Text="{Binding Hoofd.RecordsTekst}"/>
                 <TextBlock Text="{Binding Hoofd.NummersTekst}"/>
+                <TextBlock Text="{Binding Hoofd.ArtiestenTekst}"/>
                 <TextBlock Text="{Binding Hoofd.AlbumsTekst}"/>
                 <TextBlock Text="Een hoes die bij het inlezen in het bestand zat, blijft in de database. Die zie je ook als de schijf later niet is aangesloten. Power DB kopieert de muziek zelf niet." TextWrapping="Wrap"/>
                 <TextBlock Text="Beoordelingen, afspeelbeurten, afspeellijsten en verbeterde titel, artiest, album of componist staan alleen in deze database. Power DB schrijft niets terug in de muziekbestanden." TextWrapping="Wrap"/>

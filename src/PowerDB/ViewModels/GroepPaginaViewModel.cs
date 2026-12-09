@@ -152,6 +152,7 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine("Groepen laden mislukt: " + ex.Message);
+            await Dispatcher.UIThread.InvokeAsync(() => (Acties as MainViewModel)?.EersteSchermKlaar());
             return;
         }
 
@@ -172,6 +173,7 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
             Geselecteerd = Groepen.FirstOrDefault(g => Zelfde(g, vorige)) ?? Groepen.FirstOrDefault();
             _onderdruk = false;
             _ = LaadTracks();
+            (Acties as MainViewModel)?.EersteSchermKlaar();
         });
     }
 

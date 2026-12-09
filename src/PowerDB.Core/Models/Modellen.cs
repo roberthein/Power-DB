@@ -97,7 +97,7 @@ public readonly record struct TrackPlek(long Id, string FilePath, bool Missing);
 
 public readonly record struct Vingerafdruk(long Size, string ModifiedUtc, bool HadFout);
 
-public readonly record struct DatabaseTotalen(long Records, long Nummers, long Albums);
+public readonly record struct DatabaseTotalen(long Records, long Nummers, long Albums, long Artiesten);
 
 public sealed record TrackGegevens(string Titel, string Artiest, string Album, string Componist, string AlbumArtiest);
 

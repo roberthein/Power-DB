@@ -88,6 +88,7 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine("Nummers laden mislukt: " + ex.Message);
+            await Dispatcher.UIThread.InvokeAsync(Hoofd.EersteSchermKlaar);
             return;
         }
 
@@ -116,5 +117,6 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
                     : venster.Afgekapt
                         ? $"{Nl.Getal(venster.Ids.Length)} van {Nl.Getal(venster.Totaal)} — verfijn de zoekopdracht"
                         : $"{Nl.Getal(venster.Ids.Length)} van {Nl.Getal(venster.Totaal)}";
+        Hoofd.EersteSchermKlaar();
     }
 }

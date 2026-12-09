@@ -15,6 +15,13 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, OpDrop);
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (DataContext is MainViewModel model)
+            model.VensterZichtbaar();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);

@@ -38,6 +38,10 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     string _zoekConcept = "";
     int _herlaad;
     bool _bezigBeschikbaar;
+    bool _vensterOpen;
+    bool _schermKlaar;
+    bool _bannerWacht;
+    DateTime? _geopend;
 
     public MainViewModel()
     {
@@ -127,6 +131,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
 
     [ObservableProperty] public partial bool ToonStart { get; set; }
     [ObservableProperty] public partial bool Geladen { get; set; }
+    [ObservableProperty] public partial bool ToonBanner { get; set; } = true;
     [ObservableProperty] public partial bool Bezig { get; set; }
     [ObservableProperty] public partial Scherm Scherm { get; set; } = Scherm.Bestandsnaam;
     [ObservableProperty] public partial string Zoek { get; set; } = "";
@@ -135,8 +140,8 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     [ObservableProperty] public partial string Voortgang { get; set; } = "";
     [ObservableProperty] public partial string ScanMelding { get; set; } = "";
     [ObservableProperty] public partial string Teller { get; set; } = "";
-    [ObservableProperty] public partial string RecordsTekst { get; set; } = "0 records";
     [ObservableProperty] public partial string NummersTekst { get; set; } = "0 nummers";
+    [ObservableProperty] public partial string ArtiestenTekst { get; set; } = "0 artiesten";
     [ObservableProperty] public partial string AlbumsTekst { get; set; } = "0 albums";
     [ObservableProperty] public partial string ImportKop { get; set; } = "Importeren in de database";
     [ObservableProperty] public partial string ImportDetail { get; set; } = "";
@@ -495,10 +500,49 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         Voortgang = ImportKop;
     }
 
+    public void VensterZichtbaar()
+    {
+        _vensterOpen = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _geopend = DateTime.UtcNow;
+            ProbeerBannerWeg();
+        }, DispatcherPriority.Background);
+    }
+
+    public void EersteSchermKlaar()
+    {
+        if (_schermKlaar)
+            return;
+        _schermKlaar = true;
+        ProbeerBannerWeg();
+    }
+
+    void ProbeerBannerWeg()
+    {
+        if (!ToonBanner || !_vensterOpen || !_schermKlaar || _bannerWacht || _geopend is null)
+            return;
+        var rest = TimeSpan.FromMilliseconds(1200) - (DateTime.UtcNow - _geopend.Value);
+        if (rest <= TimeSpan.Zero)
+        {
+            ToonBanner = false;
+            return;
+        }
+
+        _bannerWacht = true;
+        var timer = new DispatcherTimer { Interval = rest };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            ToonBanner = false;
+        };
+        timer.Start();
+    }
+
     void ZetTotalen(DatabaseTotalen totalen)
     {
-        RecordsTekst = Nl.Getal(totalen.Records) + " records";
         NummersTekst = Nl.Getal(totalen.Nummers) + (totalen.Nummers == 1 ? " nummer" : " nummers");
+        ArtiestenTekst = Nl.Getal(totalen.Artiesten) + (totalen.Artiesten == 1 ? " artiest" : " artiesten");
         AlbumsTekst = Nl.Getal(totalen.Albums) + (totalen.Albums == 1 ? " album" : " albums");
     }
 
@@ -535,6 +579,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
                 break;
             default:
                 Teller = "";
+                EersteSchermKlaar();
                 break;
         }
     }

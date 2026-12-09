@@ -10,7 +10,7 @@ De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberth
 
 ## Wat je ermee doet
 
-1. Power DB opent meteen, ook terwijl de database nog laadt. Bovenaan zie je hoeveel records, nummers en albums erin staan. Bestandsnaam is het eerste scherm.
+1. Power DB opent meteen, ook terwijl de database nog laadt. De balk bovenaan blijft dan zichtbaar. Je ziet hoeveel nummers, artiesten en albums erin staan. Bestandsnaam is het eerste scherm.
 2. Plak een pad (`D:\Muziek`, `\\nas\muziek` of `/Volumes/Muziek`), kies een map, of kies een schijf. Toevoegen leest alles, ook in submappen. Tijdens het schrijven naar de database blijft het importeerscherm in beeld.
 3. Zoek, sorteer en blader via de balk bovenaan: Bestandsnaam, Nummers, Albums, Artiesten, Genres, Mappen en Afspeellijsten. Het zoekveld filtert alleen het scherm waar je bent. Elk woord moet voorkomen; accenten en hoofdletters tellen niet mee.
 4. Dubbelklik een nummer om het af te spelen zolang de schijf bereikbaar is. Ontbreekt de schijf, dan blijft het nummer in de speler staan, met de hoes als die er is, en een melding noemt de schijf bij naam.

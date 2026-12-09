@@ -24,8 +24,8 @@
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource ZachtBrush}"/>
             <StackPanel Spacing="2" Margin="0,0,0,16">
-                <TextBlock Text="{Binding RecordsTekst}" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding NummersTekst}"/>
+                <TextBlock Text="{Binding NummersTekst}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding ArtiestenTekst}"/>
                 <TextBlock Text="{Binding AlbumsTekst}"/>
             </StackPanel>
             <Button Classes="start"
