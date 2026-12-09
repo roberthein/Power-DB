@@ -44,13 +44,17 @@ public partial class Sterren : UserControl
 
     void OpDruk(object? sender, PointerPressedEventArgs e)
     {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
         e.Pointer.Capture(this);
+        _preview = WaardeOp(e);
+        Teken();
         e.Handled = true;
     }
 
     void OpBewogen(object? sender, PointerEventArgs e)
     {
-        if (!IsPointerOver && !Equals(e.Pointer.Captured, this))
+        if (!Equals(e.Pointer.Captured, this))
             return;
         var nieuw = WaardeOp(e);
         if (nieuw == _preview)
