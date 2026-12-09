@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\icoon.ico</ApplicationIcon>
     <AssemblyName>PowerDB</AssemblyName>
     <RootNamespace>PowerDB</RootNamespace>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <Product>Power DB</Product>
     <Company>Henk Hooijmans</Company>
     <Description>Power DB — door Henk Hooijmans</Description>

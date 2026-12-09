@@ -4,7 +4,7 @@ Power DB is een database voor de muziek op één computer, door Henk Hooijmans. 
 
 De app is in het Nederlands. Het thema is licht, donker of systeem, en de tekstgrootte is instelbaar. Het menu staat als balk bovenaan en volgt het thema. Licht en donker hebben elk één blauw. De app opent terwijl de database nog laadt.
 
-De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.5-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
+De versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases). Download `PowerDB-1.0.6-win-x64.zip`, pak de map uit en start `PowerDB.exe`.
 
 ![Startscherm](docs/start.png)
 
@@ -78,7 +78,7 @@ Onder Instellingen kies je **Kopie opslaan…**. Het bestand heet bijvoorbeeld `
 
 ## Windows
 
-De kant-en-klare versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.5). Download `PowerDB-1.0.5-win-x64.zip`, pak hem uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
+De kant-en-klare versie voor 64-bit Windows staat bij de [releases](https://github.com/roberthein/Power-DB/releases/tag/v1.0.6). Download `PowerDB-1.0.6-win-x64.zip`, pak hem uit en start `PowerDB.exe`. Er is geen installatieprogramma. De eerste keer kan Windows SmartScreen waarschuwen; kies dan Meer informatie en Toch uitvoeren.
 
 `PowerDB.exe` heeft de andere bestanden in die map nodig. Daarin zit LibVLC van VideoLAN (LGPL) om mp3, wav, flac, m4a, ogg, opus, wma, ape en vergelijkbare bestanden af te spelen.
 
