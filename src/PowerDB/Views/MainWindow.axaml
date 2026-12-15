@@ -91,18 +91,7 @@
                            IsVisible="{Binding HeeftScanMelding}"/>
             </StackPanel>
 
-            <Panel Grid.Row="3" Margin="12,0,12,8">
-                <Panel IsVisible="{Binding IsBestandsnaam}"><views:NummersView DataContext="{Binding Bestanden}"/></Panel>
-                <Panel IsVisible="{Binding IsNummers}"><views:NummersView DataContext="{Binding Nummers}"/></Panel>
-                <Panel IsVisible="{Binding IsAlbums}"><views:GroepView DataContext="{Binding Albums}"/></Panel>
-                <Panel IsVisible="{Binding IsArtiesten}"><views:GroepView DataContext="{Binding Artiesten}"/></Panel>
-                <Panel IsVisible="{Binding IsGenres}"><views:GroepView DataContext="{Binding Genres}"/></Panel>
-                <Panel IsVisible="{Binding IsMappen}"><views:GroepView DataContext="{Binding Mappen}"/></Panel>
-                <Panel IsVisible="{Binding IsSelecties}"><views:GroepView DataContext="{Binding Selecties}"/></Panel>
-                <Panel IsVisible="{Binding IsAfspeellijsten}"><views:AfspeellijstenView DataContext="{Binding Afspeellijsten}"/></Panel>
-                <Panel IsVisible="{Binding IsDuplicaten}"><views:GroepView DataContext="{Binding Duplicaten}"/></Panel>
-                <Panel IsVisible="{Binding IsInstellingen}"><views:InstellingenView DataContext="{Binding Instellingen}"/></Panel>
-            </Panel>
+            <ContentControl x:Name="SchermHost" Grid.Row="3" Margin="12,0,12,8"/>
 
             <views:SpelerBalk Grid.Row="4" DataContext="{Binding Speler}"/>
         </Grid>

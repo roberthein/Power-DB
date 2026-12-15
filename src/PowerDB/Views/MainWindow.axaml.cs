@@ -7,6 +7,8 @@ namespace PowerDB.Views;
 
 public partial class MainWindow : Window
 {
+    readonly Dictionary<Scherm, Control> _schermen = [];
+
     public MainWindow()
     {
         InitializeComponent();
@@ -15,11 +17,49 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, OpDrop);
     }
 
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is MainViewModel model)
+            model.PropertyChanged += (_, wijziging) =>
+            {
+                if (wijziging.PropertyName == nameof(MainViewModel.Scherm))
+                    ToonScherm();
+            };
+        ToonScherm();
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        ToonScherm();
         if (DataContext is MainViewModel model)
             model.VensterZichtbaar();
+    }
+
+    void ToonScherm()
+    {
+        if (DataContext is not MainViewModel model)
+            return;
+        if (!_schermen.TryGetValue(model.Scherm, out var view))
+        {
+            view = model.Scherm switch
+            {
+                Scherm.Bestandsnaam => new NummersView { DataContext = model.Bestanden },
+                Scherm.Nummers => new NummersView { DataContext = model.Nummers },
+                Scherm.Albums => new GroepView { DataContext = model.Albums },
+                Scherm.Artiesten => new GroepView { DataContext = model.Artiesten },
+                Scherm.Genres => new GroepView { DataContext = model.Genres },
+                Scherm.Mappen => new GroepView { DataContext = model.Mappen },
+                Scherm.Selecties => new GroepView { DataContext = model.Selecties },
+                Scherm.Afspeellijsten => new AfspeellijstenView { DataContext = model.Afspeellijsten },
+                Scherm.Duplicaten => new GroepView { DataContext = model.Duplicaten },
+                _ => new InstellingenView { DataContext = model.Instellingen }
+            };
+            _schermen[model.Scherm] = view;
+        }
+
+        SchermHost.Content = view;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

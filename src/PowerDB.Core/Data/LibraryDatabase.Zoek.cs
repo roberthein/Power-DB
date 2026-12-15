@@ -5,6 +5,10 @@ namespace PowerDB.Core;
 
 public readonly record struct NummerVenster(long[] Ids, int Totaal, bool Afgekapt, bool IndexBezig);
 
+public readonly record struct NummerOverzicht(int Totaal, int Zichtbaar, bool Afgekapt, bool IndexBezig);
+
+public readonly record struct NummerTelling(long Nummers, long Albums, long Artiesten, bool Volledig, bool Smal);
+
 public sealed record GroepInfo(
     string Soort,
     string Sleutel,
@@ -31,17 +35,12 @@ public sealed partial class LibraryDatabase
 
     long[]? _lijstIds;
     string? _lijstSleutel;
+    int _lijstGeneratie;
     int _indexBezig;
     int _indexStaat = -1;
+    const int TelGrens = 8_000;
 
-    public bool ZoekindexKlaar
-    {
-        get
-        {
-            lock (_poort)
-                return IndexKlaarBinnen();
-        }
-    }
+    public bool ZoekindexKlaar => IndexKlaarBinnen();
 
     public void BouwZoekindex()
     {
@@ -63,14 +62,14 @@ public sealed partial class LibraryDatabase
 
     public DatabaseTotalen TotalenVoorZoek(string? zoek)
     {
-        lock (_poort)
+        lock (_leesPoort)
         {
             var (stand, match) = LeesStand(zoek);
             if (stand == ZoekStand.Niets)
                 return new DatabaseTotalen(0, 0, 0, 0);
             if (stand != ZoekStand.Termen || match is null)
                 return Totalen();
-            using var cmd = Opdracht("""
+            using var cmd = OpdrachtLees("""
                 SELECT
                     COUNT(*),
                     COUNT(DISTINCT CASE WHEN t.album <> '' THEN t.album END),
@@ -87,16 +86,125 @@ public sealed partial class LibraryDatabase
         }
     }
 
+    public NummerTelling TelNummers(string? zoek)
+    {
+        lock (_leesPoort)
+        {
+            var (stand, match) = LeesStand(zoek);
+            if (stand == ZoekStand.Niets)
+                return new NummerTelling(0, 0, 0, true, true);
+            if (stand != ZoekStand.Termen || match is null)
+            {
+                var totaal = Totalen();
+                return new NummerTelling(totaal.Nummers, totaal.Albums, totaal.Artiesten, true, true);
+            }
+
+            var cmd = Voorbereid("SELECT count(*) FROM tracks_fts WHERE tracks_fts MATCH $m");
+            cmd.Parameters.AddWithValue("$m", match);
+            var n = AlsLang(cmd.ExecuteScalar());
+            return new NummerTelling(n, -1, -1, false, n <= TelGrens);
+        }
+    }
+
+    public NummerOverzicht Overzicht(string? zoek)
+    {
+        lock (_leesPoort)
+        {
+            var (stand, match) = LeesStand(zoek);
+            if (stand == ZoekStand.Niets)
+                return new NummerOverzicht(0, 0, false, false);
+            if (stand == ZoekStand.Bezig)
+                return new NummerOverzicht(0, 0, false, true);
+            if (stand == ZoekStand.Alles)
+            {
+                using var tel = OpdrachtLees("SELECT COUNT(*) FROM tracks");
+                var n = AlsInt(tel.ExecuteScalar());
+                return new NummerOverzicht(n, n, false, false);
+            }
+
+            var cmd = Voorbereid("SELECT count(*) FROM tracks_fts WHERE tracks_fts MATCH $m");
+            cmd.Parameters.AddWithValue("$m", match);
+            var totaal = AlsInt(cmd.ExecuteScalar());
+            var zichtbaar = Math.Min(totaal, ZoekPlafond);
+            return new NummerOverzicht(totaal, zichtbaar, totaal > zichtbaar, false);
+        }
+    }
+
+    public Track[] LeesRijen(string? zoek, string kolom, bool af, int eerste, int aantal)
+    {
+        if (aantal <= 0 || eerste < 0)
+            return [];
+        lock (_leesPoort)
+        {
+            var (stand, match) = LeesStand(zoek);
+            if (stand is ZoekStand.Niets or ZoekStand.Bezig)
+                return [];
+            if (stand == ZoekStand.Termen)
+            {
+                if (eerste >= ZoekPlafond)
+                    return [];
+                aantal = Math.Min(aantal, ZoekPlafond - eerste);
+            }
+
+            var order = stand == ZoekStand.Termen && kolom == "standaard"
+                ? "tracks_fts.rank"
+                : SorteerSql(kolom, af);
+            var sql = stand == ZoekStand.Alles
+                ? $"{TrackSql} ORDER BY {order} LIMIT $n OFFSET $o"
+                : $"{TrackVanFts} WHERE tracks_fts MATCH $m ORDER BY {order} LIMIT $n OFFSET $o";
+            var cmd = Voorbereid(sql);
+            if (match is not null)
+                cmd.Parameters.AddWithValue("$m", match);
+            cmd.Parameters.AddWithValue("$n", aantal);
+            cmd.Parameters.AddWithValue("$o", eerste);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<Track>(aantal);
+            while (lezer.Read())
+                lijst.Add(LeesTrack(lezer));
+            return lijst.ToArray();
+        }
+    }
+
+    public int Positie(long id, string? zoek, string kolom, bool af)
+    {
+        if (!string.IsNullOrWhiteSpace(zoek) || (kolom.Length > 0 && kolom != "standaard"))
+        {
+            var ids = ZoekNummers(zoek, kolom, af).Ids;
+            for (var i = 0; i < ids.Length; i++)
+            {
+                if (ids[i] == id)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        lock (_leesPoort)
+        {
+            using var sel = OpdrachtLees("SELECT sorteer FROM tracks WHERE id = $id");
+            sel.Parameters.AddWithValue("$id", id);
+            if (sel.ExecuteScalar() is not string sleutel)
+                return -1;
+            var sql = af
+                ? "SELECT COUNT(*) FROM tracks WHERE sorteer > $s OR (sorteer = $s AND id > $id)"
+                : "SELECT COUNT(*) FROM tracks WHERE sorteer < $s OR (sorteer = $s AND id < $id)";
+            var cmd = Voorbereid(sql);
+            cmd.Parameters.AddWithValue("$s", sleutel);
+            cmd.Parameters.AddWithValue("$id", id);
+            return AlsInt(cmd.ExecuteScalar());
+        }
+    }
+
     public IReadOnlyList<Track> LeesVeel(IReadOnlyList<long> ids)
     {
         if (ids.Count == 0)
             return [];
-        lock (_poort)
+        lock (_leesPoort)
         {
             var namen = new string[ids.Count];
             for (var i = 0; i < namen.Length; i++)
                 namen[i] = "$v" + i;
-            using var cmd = Opdracht(TrackSql + " WHERE t.id IN (" + string.Join(", ", namen) + ")");
+            using var cmd = OpdrachtLees(TrackSql + " WHERE t.id IN (" + string.Join(", ", namen) + ")");
             for (var i = 0; i < ids.Count; i++)
                 cmd.Parameters.AddWithValue(namen[i], ids[i]);
             using var lezer = cmd.ExecuteReader();
@@ -109,7 +217,7 @@ public sealed partial class LibraryDatabase
 
     public NummerVenster ZoekNummers(string? zoek, string kolom, bool af)
     {
-        lock (_poort)
+        lock (_leesPoort)
         {
             var (stand, match) = LeesStand(zoek);
             if (stand == ZoekStand.Niets)
@@ -122,11 +230,11 @@ public sealed partial class LibraryDatabase
                 return new NummerVenster(alles, alles.Length, false, false);
             }
 
-            using var tel = Opdracht("SELECT count(*) FROM tracks_fts WHERE tracks_fts MATCH $m");
+            using var tel = OpdrachtLees("SELECT count(*) FROM tracks_fts WHERE tracks_fts MATCH $m");
             tel.Parameters.AddWithValue("$m", match);
             var totaal = AlsInt(tel.ExecuteScalar());
             var order = kolom == "standaard" ? "tracks_fts.rank" : SorteerSql(kolom, af);
-            using var cmd = Opdracht($"""
+            using var cmd = OpdrachtLees($"""
                 SELECT t.id
                 FROM tracks_fts
                 JOIN tracks t ON t.id = tracks_fts.rowid
@@ -143,9 +251,9 @@ public sealed partial class LibraryDatabase
 
     public Track? LeesEen(long id)
     {
-        lock (_poort)
+        lock (_leesPoort)
         {
-            using var cmd = Opdracht(TrackSql + " WHERE t.id = $id");
+            using var cmd = OpdrachtLees(TrackSql + " WHERE t.id = $id");
             cmd.Parameters.AddWithValue("$id", id);
             using var lezer = cmd.ExecuteReader();
             return lezer.Read() ? LeesTrack(lezer) : null;
@@ -169,7 +277,7 @@ public sealed partial class LibraryDatabase
 
     public GroepLading ZoekSelecties(string? zoek)
     {
-        lock (_poort)
+        lock (_leesPoort)
         {
             var (stand, match) = LeesStand(zoek);
             if (stand == ZoekStand.Niets)
@@ -192,7 +300,7 @@ public sealed partial class LibraryDatabase
             Voeg("hier", "Op deze schijf", "Nu bereikbaar", "t.missing = 0 AND COALESCE(s.available, 0) = 1");
             Voeg("mist", "Ontbrekend", "Niet bereikbaar", "t.missing = 1 OR COALESCE(s.available, 0) = 0");
 
-            using var schijven = Opdracht("""
+            using var schijven = OpdrachtLees("""
                 SELECT COALESCE(NULLIF(trim(s.disk_name), ''), s.label) AS naam,
                        MAX(CASE WHEN s.available = 1 THEN 1 ELSE 0 END),
                        COUNT(*)
@@ -226,7 +334,7 @@ public sealed partial class LibraryDatabase
 
     public long[] IdsVan(string soort, string sleutel, string sleutel2, long bronId, string? zoek, bool alles, string kolom, bool af)
     {
-        lock (_poort)
+        lock (_leesPoort)
         {
             string? match = null;
             if (!alles)
@@ -398,13 +506,15 @@ public sealed partial class LibraryDatabase
 
     void InvalideerLijst()
     {
+        Interlocked.Increment(ref _lijstGeneratie);
         _lijstIds = null;
         _lijstSleutel = null;
-        _totalenCache = null;
+        Volatile.Write(ref _totalenDoos, null);
     }
 
     void InvalideerVolgorde()
     {
+        Interlocked.Increment(ref _lijstGeneratie);
         _lijstIds = null;
         _lijstSleutel = null;
     }
@@ -413,12 +523,19 @@ public sealed partial class LibraryDatabase
     {
         if (_indexStaat == 1)
             return true;
-        using var tracks = Opdracht("SELECT COUNT(*) FROM tracks");
-        using var fts = Opdracht("SELECT COUNT(*) FROM tracks_fts");
-        var klaar = AlsLang(tracks.ExecuteScalar()) == AlsLang(fts.ExecuteScalar());
-        if (klaar)
-            _indexStaat = 1;
-        return klaar;
+        lock (_leesPoort)
+        {
+            if (_indexStaat == 1)
+                return true;
+            if (_lees is null)
+                return false;
+            using var tracks = OpdrachtLees("SELECT COUNT(*) FROM tracks");
+            using var fts = OpdrachtLees("SELECT COUNT(*) FROM tracks_fts");
+            var klaar = AlsLang(tracks.ExecuteScalar()) == AlsLang(fts.ExecuteScalar());
+            if (klaar)
+                _indexStaat = 1;
+            return klaar;
+        }
     }
 
     int AantalTracks()
@@ -432,15 +549,20 @@ public sealed partial class LibraryDatabase
         var sleutel = kolom + (af ? "|1" : "|0");
         if (_lijstIds is not null && _lijstSleutel == sleutel)
             return _lijstIds;
-        using var cmd = Opdracht($"""
+        var generatie = Volatile.Read(ref _lijstGeneratie);
+        using var cmd = OpdrachtLees($"""
             SELECT t.id
             FROM tracks t
             JOIN sources s ON s.id = t.source_id
             ORDER BY {SorteerSql(kolom, af)}
             """);
         var ids = LeesIdLijst(cmd);
-        _lijstIds = ids;
-        _lijstSleutel = sleutel;
+        if (Volatile.Read(ref _lijstGeneratie) == generatie)
+        {
+            _lijstIds = ids;
+            _lijstSleutel = sleutel;
+        }
+
         return ids;
     }
 
@@ -452,7 +574,7 @@ public sealed partial class LibraryDatabase
         int limiet,
         bool onbekend = false)
     {
-        lock (_poort)
+        lock (_leesPoort)
         {
             var (stand, match) = LeesStand(zoek);
             if (stand == ZoekStand.Niets)
@@ -465,10 +587,10 @@ public sealed partial class LibraryDatabase
 
     GroepLading LeesGroepen(string kern, Func<SqliteDataReader, GroepInfo> lees, int limiet, string? match, bool onbekend)
     {
-        using var tel = Opdracht($"SELECT COUNT(*) FROM ({kern})");
+        using var tel = OpdrachtLees($"SELECT COUNT(*) FROM ({kern})");
         Bind(tel, match, onbekend);
         var totaal = AlsInt(tel.ExecuteScalar());
-        using var cmd = Opdracht($"{kern} LIMIT {limiet}");
+        using var cmd = OpdrachtLees($"{kern} LIMIT {limiet}");
         Bind(cmd, match, onbekend);
         using var lezer = cmd.ExecuteReader();
         var lijst = new List<GroepInfo>();
@@ -496,7 +618,7 @@ public sealed partial class LibraryDatabase
                 JOIN sources s ON s.id = t.source_id
                 WHERE tracks_fts MATCH $m AND ({where})
                 """;
-        using var cmd = Opdracht(sql);
+        using var cmd = OpdrachtLees(sql);
         if (match is not null)
             cmd.Parameters.AddWithValue("$m", match);
         if (where.Contains("$grens", StringComparison.Ordinal))
@@ -525,7 +647,7 @@ public sealed partial class LibraryDatabase
                 WHERE tracks_fts MATCH $m AND ({where})
                 ORDER BY {order}
                 """;
-        using var cmd = Opdracht(sql);
+        using var cmd = OpdrachtLees(sql);
         if (match is not null)
             cmd.Parameters.AddWithValue("$m", match);
         if (where.Contains("$grens", StringComparison.Ordinal))
@@ -580,9 +702,7 @@ public sealed partial class LibraryDatabase
             "jaar" => $"t.year IS NULL, t.year {dir}, t.id",
             "laatst" => $"t.last_played_utc IS NULL, t.last_played_utc {dir}, t.id",
             "status" => $"t.missing {dir}, COALESCE(s.available, 0) {dir}, t.title COLLATE NOCASE, t.id",
-            _ => af
-                ? "t.artist COLLATE NOCASE DESC, t.album COLLATE NOCASE DESC, COALESCE(t.disc_number, 0) DESC, COALESCE(t.track_number, 0) DESC, t.title COLLATE NOCASE DESC, t.id"
-                : "t.artist COLLATE NOCASE, t.album COLLATE NOCASE, COALESCE(t.disc_number, 0), COALESCE(t.track_number, 0), t.title COLLATE NOCASE, t.id"
+            _ => af ? "t.sorteer DESC, t.id DESC" : "t.sorteer, t.id"
         };
     }
 
@@ -683,13 +803,9 @@ public sealed partial class LibraryDatabase
         Convert.ToInt64(waarde, CultureInfo.InvariantCulture);
 
     const string AlbumKern = """
-        SELECT t.album_artist, t.album, COUNT(*), COALESCE(SUM(t.duration_ms), 0),
-               COALESCE(MAX(t.cover_id), 0),
-               MIN(CASE WHEN t.missing = 0 AND COALESCE(s.available, 0) = 1 THEN t.file_path END)
-        FROM tracks t
-        JOIN sources s ON s.id = t.source_id
-        GROUP BY t.album_artist, t.album
-        ORDER BY t.album_artist COLLATE NOCASE, t.album COLLATE NOCASE
+        SELECT album_artist, album, aantal, duur_ms, cover_id, pad
+        FROM som_album
+        ORDER BY album_artist COLLATE NOCASE, album COLLATE NOCASE
         """;
 
     const string AlbumZoekKern = """
@@ -699,21 +815,16 @@ public sealed partial class LibraryDatabase
             JOIN tracks t ON t.id = tracks_fts.rowid
             WHERE tracks_fts MATCH $m
         )
-        SELECT MIN(t.album_artist), MIN(t.album), COUNT(*), COALESCE(SUM(t.duration_ms), 0),
-               COALESCE(MAX(t.cover_id), 0),
-               MIN(CASE WHEN t.missing = 0 AND COALESCE(s.available, 0) = 1 THEN t.file_path END)
+        SELECT s.album_artist, s.album, s.aantal, s.duur_ms, s.cover_id, s.pad
         FROM hit
-        JOIN tracks t ON t.album_artist = hit.aa AND t.album = hit.al
-        JOIN sources s ON s.id = t.source_id
-        GROUP BY t.album_artist, t.album
-        ORDER BY t.album_artist COLLATE NOCASE, t.album COLLATE NOCASE
+        JOIN som_album s ON s.album_artist = hit.aa AND s.album = hit.al
+        ORDER BY s.album_artist COLLATE NOCASE, s.album COLLATE NOCASE
         """;
 
     const string ArtiestKern = """
-        SELECT t.artist, COUNT(*), COUNT(DISTINCT t.album), COALESCE(SUM(t.duration_ms), 0)
-        FROM tracks t
-        GROUP BY t.artist
-        ORDER BY t.artist COLLATE NOCASE
+        SELECT artist, aantal, albums, duur_ms
+        FROM som_artiest
+        ORDER BY artist COLLATE NOCASE
         """;
 
     const string ArtiestZoekKern = """
@@ -723,18 +834,15 @@ public sealed partial class LibraryDatabase
             JOIN tracks t ON t.id = tracks_fts.rowid
             WHERE tracks_fts MATCH $m
         )
-        SELECT t.artist, COUNT(*), COUNT(DISTINCT t.album), COALESCE(SUM(t.duration_ms), 0)
+        SELECT s.artist, s.aantal, s.albums, s.duur_ms
         FROM hit
-        JOIN tracks t ON t.artist = hit.naam
-        GROUP BY t.artist
-        ORDER BY t.artist COLLATE NOCASE
+        JOIN som_artiest s ON s.artist = hit.naam
+        ORDER BY s.artist COLLATE NOCASE
         """;
 
     const string GenreKern = """
-        SELECT CASE WHEN trim(t.genre) = '' THEN 'Zonder genre' ELSE t.genre END AS naam,
-               COUNT(*), COALESCE(SUM(t.duration_ms), 0)
-        FROM tracks t
-        GROUP BY naam
+        SELECT naam, aantal, duur_ms
+        FROM som_genre
         ORDER BY naam COLLATE NOCASE
         """;
 
@@ -745,20 +853,16 @@ public sealed partial class LibraryDatabase
             JOIN tracks t ON t.id = tracks_fts.rowid
             WHERE tracks_fts MATCH $m
         )
-        SELECT CASE WHEN trim(t.genre) = '' THEN 'Zonder genre' ELSE t.genre END AS naam,
-               COUNT(*), COALESCE(SUM(t.duration_ms), 0)
+        SELECT s.naam, s.aantal, s.duur_ms
         FROM hit
-        JOIN tracks t
-            ON (CASE WHEN trim(t.genre) = '' THEN 'Zonder genre' ELSE t.genre END) = hit.naam
-        GROUP BY naam
-        ORDER BY naam COLLATE NOCASE
+        JOIN som_genre s ON s.naam = hit.naam
+        ORDER BY s.naam COLLATE NOCASE
         """;
 
     const string MapKern = """
-        SELECT t.folder_path, t.source_id, COUNT(*), COALESCE(SUM(t.duration_ms), 0)
-        FROM tracks t
-        GROUP BY t.folder_path, t.source_id
-        ORDER BY t.folder_path COLLATE NOCASE
+        SELECT folder_path, source_id, aantal, duur_ms
+        FROM som_map
+        ORDER BY folder_path COLLATE NOCASE
         """;
 
     const string MapZoekKern = """
@@ -768,11 +872,10 @@ public sealed partial class LibraryDatabase
             JOIN tracks t ON t.id = tracks_fts.rowid
             WHERE tracks_fts MATCH $m
         )
-        SELECT t.folder_path, t.source_id, COUNT(*), COALESCE(SUM(t.duration_ms), 0)
+        SELECT s.folder_path, s.source_id, s.aantal, s.duur_ms
         FROM hit
-        JOIN tracks t ON t.folder_path = hit.pad AND t.source_id = hit.bron
-        GROUP BY t.folder_path, t.source_id
-        ORDER BY t.folder_path COLLATE NOCASE
+        JOIN som_map s ON s.folder_path = hit.pad AND s.source_id = hit.bron
+        ORDER BY s.folder_path COLLATE NOCASE
         """;
 
     const string DuplicaatKern = """

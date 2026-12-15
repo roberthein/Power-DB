@@ -81,40 +81,23 @@ public partial class HoesBeeld : UserControl
             return;
         }
 
-        var bytes = await Task.Run(() => HoesCache.Lees(coverId, pad));
+        var breedte = MiniBreedte();
+        var bitmap = await Task.Run(() => HoesCache.Miniatuur(coverId, pad, breedte));
         if (generatie != _generatie)
             return;
-        if (bytes is not { Length: > 32 })
-        {
-            Toon(null);
-            return;
-        }
+        Toon(bitmap);
+    }
 
-        try
-        {
-            using var stroom = new MemoryStream(bytes);
-            var bitmap = Bitmap.DecodeToWidth(stroom, 320, BitmapInterpolationMode.HighQuality);
-            if (generatie != _generatie)
-            {
-                bitmap.Dispose();
-                return;
-            }
-
-            Toon(bitmap);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Trace.WriteLine("Hoes: " + ex.Message);
-            Toon(null);
-        }
+    int MiniBreedte()
+    {
+        var pixels = Bounds.Width > 8 ? Bounds.Width * 2 : 96;
+        var emmer = (int)Math.Clamp(pixels, 48, 240);
+        return Math.Max(48, emmer / 16 * 16);
     }
 
     void Toon(Bitmap? bitmap)
     {
-        var oud = Plaat.Source;
         Plaat.Source = bitmap;
         Plaat.IsVisible = bitmap is not null;
-        if (!ReferenceEquals(oud, bitmap))
-            (oud as IDisposable)?.Dispose();
     }
 }

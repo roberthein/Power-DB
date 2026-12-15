@@ -60,6 +60,12 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
 
     public void Ververs() => ZetZoek(_zoek);
 
+    public void LaatLos()
+    {
+        _generatie++;
+        Rijen = new TrackVenster(_staat, []);
+    }
+
     public void Sorteer(string kolom)
     {
         if (_kolom == kolom)
@@ -80,10 +86,10 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
         var zoek = _zoek;
         var kolom = _kolom;
         var af = _af;
-        NummerVenster venster;
+        NummerOverzicht overzicht;
         try
         {
-            venster = await Task.Run(() => _staat.Db.ZoekNummers(zoek, kolom, af));
+            overzicht = await Task.Run(() => _staat.Db.Overzicht(zoek));
         }
         catch (Exception ex)
         {
@@ -98,25 +104,30 @@ public partial class NummersViewModel : ObservableObject, ITrackScherm
         {
             if (gen != _generatie)
                 return;
-            Toon(venster, zoek);
+            Toon(overzicht, zoek, kolom, af);
         });
     }
 
-    void Toon(NummerVenster venster, string zoek)
+    void Toon(NummerOverzicht overzicht, string zoek, string kolom, bool af)
     {
         var zoekt = !string.IsNullOrWhiteSpace(zoek);
-        Leeg = !zoekt && !venster.IndexBezig && venster.Totaal == 0;
-        GeenResultaat = zoekt && !venster.IndexBezig && venster.Totaal == 0;
-        Rijen = new TrackVenster(_staat, venster.Ids);
-        Teller = venster.IndexBezig
+        Leeg = !zoekt && !overzicht.IndexBezig && overzicht.Totaal == 0;
+        GeenResultaat = zoekt && !overzicht.IndexBezig && overzicht.Totaal == 0;
+        Rijen = new TrackVenster(
+            _staat,
+            overzicht.Zichtbaar,
+            (eerste, aantal) => _staat.Db.LeesRijen(zoek, kolom, af, eerste, aantal),
+            id => _staat.Db.Positie(id, zoek, kolom, af),
+            () => _staat.Db.ZoekNummers(zoek, kolom, af).Ids);
+        Teller = overzicht.IndexBezig
             ? "Zoekindex wordt bijgewerkt…"
             : Leeg
                 ? ""
                 : !zoekt
-                    ? Nl.Aantal(venster.Totaal, "nummer", "nummers")
-                    : venster.Afgekapt
-                        ? $"{Nl.Getal(venster.Ids.Length)} van {Nl.Getal(venster.Totaal)} — verfijn de zoekopdracht"
-                        : $"{Nl.Getal(venster.Ids.Length)} van {Nl.Getal(venster.Totaal)}";
+                    ? Nl.Aantal(overzicht.Zichtbaar, "nummer", "nummers")
+                    : overzicht.Afgekapt
+                        ? $"{Nl.Getal(overzicht.Zichtbaar)} van {Nl.Getal(overzicht.Totaal)} — verfijn de zoekopdracht"
+                        : $"{Nl.Getal(overzicht.Zichtbaar)} van {Nl.Getal(overzicht.Totaal)}";
         Hoofd.EersteSchermKlaar();
     }
 }

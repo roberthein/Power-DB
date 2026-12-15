@@ -172,6 +172,13 @@ public partial class AfspeellijstenViewModel : ObservableObject, ITrackScherm
         GekozenRij = Rijen.Zoek(id);
     }
 
+    public void LaatLos()
+    {
+        Lijsten = [];
+        Geselecteerd = null;
+        Rijen = new TrackVenster(_staat, []);
+    }
+
     void Vul()
     {
         if (Geselecteerd is null)

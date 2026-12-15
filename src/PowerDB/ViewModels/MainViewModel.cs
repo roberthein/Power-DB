@@ -38,6 +38,8 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     string _zoekConcept = "";
     int _herlaad;
     int _telling;
+    int _herstel;
+    Scherm _gezien = Scherm.Bestandsnaam;
     bool _bezigBeschikbaar;
     bool _vensterOpen;
     bool _schermKlaar;
@@ -207,8 +209,48 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         OnPropertyChanged(nameof(IsDuplicaten));
         OnPropertyChanged(nameof(IsInstellingen));
         OnPropertyChanged(nameof(Kop));
+        if (_gezien != value)
+        {
+            LaatSchermLos(_gezien);
+            _gezien = value;
+        }
+
         if (Bestanden is not null)
             PasZoek();
+    }
+
+    void LaatSchermLos(Scherm scherm)
+    {
+        switch (scherm)
+        {
+            case Scherm.Bestandsnaam:
+                Bestanden.LaatLos();
+                break;
+            case Scherm.Nummers:
+                Nummers.LaatLos();
+                break;
+            case Scherm.Albums:
+                Albums.LaatLos();
+                break;
+            case Scherm.Artiesten:
+                Artiesten.LaatLos();
+                break;
+            case Scherm.Genres:
+                Genres.LaatLos();
+                break;
+            case Scherm.Mappen:
+                Mappen.LaatLos();
+                break;
+            case Scherm.Selecties:
+                Selecties.LaatLos();
+                break;
+            case Scherm.Afspeellijsten:
+                Afspeellijsten.LaatLos();
+                break;
+            case Scherm.Duplicaten:
+                Duplicaten.LaatLos();
+                break;
+        }
     }
 
     partial void OnZoekChanged(string value)
@@ -388,6 +430,15 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             System.Diagnostics.Trace.WriteLine("Voorkeuren opslaan mislukt: " + ex.Message);
         }
 
+        try
+        {
+            Staat.WachtSchrijf();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Wachten op schrijven mislukt: " + ex.Message);
+        }
+
         _engine.Dispose();
         _db.Dispose();
     }
@@ -400,6 +451,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         if (Bezig || ids.Count == 0)
             return;
         Bezig = true;
+        await Task.Run(Staat.WachtSchrijf);
         ScanMelding = "";
         ImportKop = "Importeren in de database";
         ImportDetail = "Alle submappen worden doorzocht.";
@@ -475,8 +527,32 @@ public partial class MainViewModel : ObservableObject, ITrackActies
             Geladen = true;
             Speler.WerkHoesBij();
         });
+        StartHerstel();
         if (!indexKlaar)
             _ = BouwIndexAsync();
+    }
+
+    void StartHerstel()
+    {
+        if (Interlocked.Exchange(ref _herstel, 1) != 0)
+            return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(400, _leven.Token);
+                var n = _db.HerstelOnbekendeAlbums() + _db.HerstelDuur();
+                if (n > 0 && !_leven.IsCancellationRequested)
+                    await Dispatcher.UIThread.InvokeAsync(HerlaadAsync);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine("Herstel mislukt: " + ex.Message);
+            }
+        });
     }
 
     async Task BouwIndexAsync()
@@ -571,28 +647,44 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         AlbumsTekst = Nl.Getal(totalen.Albums) + (totalen.Albums == 1 ? " album" : " albums");
     }
 
+    void ZetNummersAlleen(long nummers)
+    {
+        NummersTekst = Nl.Getal(nummers) + (nummers == 1 ? " nummer" : " nummers");
+        ArtiestenTekst = "—";
+        AlbumsTekst = "—";
+    }
+
     void PasZoek()
     {
         var zoek = _zoekConcept;
         var telling = ++_telling;
         _ = Task.Run(() =>
         {
-            DatabaseTotalen totalen;
             try
             {
-                totalen = _db.TotalenVoorZoek(zoek);
+                var snel = _db.TelNummers(zoek);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (telling != _telling)
+                        return;
+                    if (snel.Volledig)
+                        ZetTotalen(new DatabaseTotalen(0, snel.Nummers, snel.Albums, snel.Artiesten));
+                    else
+                        ZetNummersAlleen(snel.Nummers);
+                });
+                if (snel.Volledig || !snel.Smal)
+                    return;
+                var vol = _db.TotalenVoorZoek(zoek);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (telling == _telling)
+                        ZetTotalen(vol);
+                });
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine("Tellen mislukt: " + ex.Message);
-                return;
             }
-
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (telling == _telling)
-                    ZetTotalen(totalen);
-            });
         });
 
         switch (Scherm)

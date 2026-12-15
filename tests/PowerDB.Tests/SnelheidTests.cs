@@ -83,6 +83,33 @@ public class SnelheidTests : IDisposable
     }
 
     [Fact]
+    public void Venster_leest_een_stuk_en_houdt_de_standaardvolgorde()
+    {
+        using var db = Open("venster.db");
+        var bron = db.VoegBron("/muziek", "Plank");
+        db.UpsertVeel(bron, [
+            Concept("a.wav", "Zee", "Ben", "Album", "Jazz", ""),
+            Concept("b.wav", "Aap", "Ada", "Album", "Jazz", ""),
+            Concept("c.wav", "Maan", "Ada", "Album", "Jazz", "")
+        ], CancellationToken.None, null);
+
+        var alles = db.ZoekNummers(null, "standaard", false);
+        Assert.Equal(["Aap", "Maan", "Zee"], alles.Ids.Select(id => db.LeesEen(id)!.Title).ToArray());
+        Assert.Equal("Maan", Assert.Single(db.LeesRijen(null, "standaard", false, 1, 1)).Title);
+        Assert.Equal(2, db.Positie(alles.Ids[2], null, "standaard", false));
+
+        var leeg = db.TelNummers(null);
+        Assert.True(leeg.Volledig);
+        Assert.Equal(3, leeg.Nummers);
+        Assert.Equal(2, leeg.Artiesten);
+        var smal = db.TelNummers("ada");
+        Assert.False(smal.Volledig);
+        Assert.True(smal.Smal);
+        Assert.Equal(2, smal.Nummers);
+        Assert.Equal(2, db.ZoekAlbums(null).Totaal);
+    }
+
+    [Fact]
     public void Bestaande_database_krijgt_een_zoekindex()
     {
         var pad = Path.Combine(_map, "oud.db");

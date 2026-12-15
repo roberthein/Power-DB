@@ -148,8 +148,11 @@ public partial class TrackRij : ObservableObject
         return Zoeker.Past(zoek, _blob);
     }
 
+    public string SterrenTekst => new string('★', Math.Clamp(Beoordeling, 0, 5)) + new string('☆', Math.Max(0, 5 - Beoordeling));
+
     partial void OnBeoordelingChanged(int value)
     {
+        OnPropertyChanged(nameof(SterrenTekst));
         if (!_stil)
             Gewijzigd?.Invoke(this);
     }

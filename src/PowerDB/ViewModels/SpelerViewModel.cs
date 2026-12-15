@@ -564,8 +564,10 @@ public partial class SpelerViewModel : ObservableObject
         Huidig.PropertyChanged += OpTrack;
         if (tellen)
         {
-            _db.NoteerAfspeel(rij.Id, DateTime.UtcNow);
-            _staat.Noteer(rij.Id, rij.Afspeelbeurten + 1, DateTime.UtcNow);
+            var gespeeld = rij.Id;
+            var wanneer = DateTime.UtcNow;
+            _staat.Schrijf(() => _db.NoteerAfspeel(gespeeld, wanneer));
+            _staat.Noteer(rij.Id, rij.Afspeelbeurten + 1, wanneer);
         }
 
         Melding = "";

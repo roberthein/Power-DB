@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PowerDB.ViewModels"
-             xmlns:controls="using:PowerDB.Controls"
              x:Class="PowerDB.Controls.TrackTabel"
              x:DataType="vm:ITrackScherm"
              x:CompileBindings="True">
@@ -38,13 +37,7 @@
             <DataGridTextColumn Header="Album" Binding="{Binding Album}" Tag="album" Width="160" MinWidth="110"/>
             <DataGridTextColumn Header="Componist" Binding="{Binding Composer}" Tag="componist" Width="160" MinWidth="110"/>
             <DataGridTextColumn Header="Duur" Binding="{Binding DuurTekst}" Tag="duur" Width="72" MinWidth="64"/>
-            <DataGridTemplateColumn Header="Sterren" Tag="beoordeling" Width="118" MinWidth="110" SortMemberPath="Beoordeling">
-                <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                        <controls:Sterren Waarde="{Binding Beoordeling, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0"/>
-                    </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Sterren" Binding="{Binding SterrenTekst}" Tag="beoordeling" Width="118" MinWidth="110" SortMemberPath="Beoordeling"/>
             <DataGridTextColumn Header="Jaar" Binding="{Binding JaarTekst}" Tag="jaar" Width="72" MinWidth="64"/>
             <DataGridTextColumn Header="Genre" Binding="{Binding GenreTekst}" Tag="genre" Width="110" MinWidth="80"/>
             <DataGridTextColumn Header="Soort" Binding="{Binding Formaat}" Tag="formaat" Width="84" MinWidth="72"/>

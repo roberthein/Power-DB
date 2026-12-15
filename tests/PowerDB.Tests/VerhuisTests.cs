@@ -103,6 +103,8 @@ public class VerhuisTests : IDisposable
 
         using (var db = new LibraryDatabase(dbPad))
         {
+            db.HerstelOnbekendeAlbums();
+            db.HerstelDuur();
             var track = Assert.Single(db.AlleTracks());
             Assert.Equal("Zomer", track.Album);
             Assert.InRange(track.DurationMs, 1500, 2500);

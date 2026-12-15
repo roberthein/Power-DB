@@ -126,6 +126,17 @@ public partial class GroepPaginaViewModel : ObservableObject, ITrackScherm
         _ = LaadTracks();
     }
 
+    public void LaatLos()
+    {
+        _generatie++;
+        _trackGeneratie++;
+        _onderdruk = true;
+        Geselecteerd = null;
+        _onderdruk = false;
+        Groepen = [];
+        Rijen = new TrackVenster(_staat, []);
+    }
+
     public void Sorteer(string kolom)
     {
         if (_kolom == kolom)

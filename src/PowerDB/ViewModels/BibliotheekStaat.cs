@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using PowerDB.Core;
 
 namespace PowerDB.ViewModels;
@@ -8,8 +9,13 @@ public sealed class BibliotheekStaat
     readonly LibraryDatabase _db;
     readonly Dictionary<long, TrackRij> _map = [];
     readonly Queue<long> _volgorde = new();
+    readonly Channel<Action> _schrijf = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
 
-    public BibliotheekStaat(LibraryDatabase db) => _db = db;
+    public BibliotheekStaat(LibraryDatabase db)
+    {
+        _db = db;
+        _ = Task.Run(SchrijfLoop);
+    }
 
     public LibraryDatabase Db => _db;
 
@@ -43,9 +49,45 @@ public sealed class BibliotheekStaat
         var track = _db.LeesEen(id);
         if (track is null)
             return null;
-        rij = new TrackRij(track);
+        return Plaats(track);
+    }
+
+    public TrackRij Plaats(Track track)
+    {
+        if (_map.TryGetValue(track.Id, out var bestaand))
+            return bestaand;
+        var rij = new TrackRij(track);
         Onthoud(rij);
         return rij;
+    }
+
+    public void Schrijf(Action werk) => _schrijf.Writer.TryWrite(werk);
+
+    public void WachtSchrijf()
+    {
+        var klaar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_schrijf.Writer.TryWrite(() => klaar.TrySetResult()))
+        {
+            klaar.TrySetResult();
+            return;
+        }
+
+        klaar.Task.Wait(TimeSpan.FromSeconds(8));
+    }
+
+    async Task SchrijfLoop()
+    {
+        await foreach (var werk in _schrijf.Reader.ReadAllAsync())
+        {
+            try
+            {
+                werk();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine("Schrijven mislukt: " + ex.Message);
+            }
+        }
     }
 
     public void Leeg()
@@ -95,5 +137,10 @@ public sealed class BibliotheekStaat
         return veranderd;
     }
 
-    void OpBeoordeling(TrackRij rij) => _db.ZetBeoordeling(rij.Id, rij.Beoordeling);
+    void OpBeoordeling(TrackRij rij)
+    {
+        var id = rij.Id;
+        var sterren = rij.Beoordeling;
+        Schrijf(() => _db.ZetBeoordeling(id, sterren));
+    }
 }
