@@ -1,6 +1,9 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using PowerDB.Services;
 using PowerDB.ViewModels;
 using PowerDB.Views;
 
@@ -24,6 +27,7 @@ public partial class App : Application
                     Height = model.Voorkeuren.VensterHoogte
                 };
                 desktop.ShutdownRequested += (_, _) => model.Sluit();
+                EnkelVenster.Luister(() => Dispatcher.UIThread.Post(() => Activeer(desktop.MainWindow)));
             }
             catch (Exception ex)
             {
@@ -43,5 +47,17 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    static void Activeer(Window? venster)
+    {
+        if (venster is null)
+            return;
+        if (venster.WindowState == WindowState.Minimized)
+            venster.WindowState = WindowState.Normal;
+        venster.Show();
+        venster.Activate();
+        venster.Topmost = true;
+        venster.Topmost = false;
     }
 }

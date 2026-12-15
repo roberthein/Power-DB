@@ -31,7 +31,12 @@ public sealed class TrackVenster : IList, IList<TrackRij>, INotifyCollectionChan
 
     public TrackRij this[int index]
     {
-        get => _staat.Zorg(_ids[index]) ?? throw new InvalidOperationException("Nummer ontbreekt in de database.");
+        get
+        {
+            if (!_staat.Heeft(_ids[index]))
+                _staat.ZorgVenster(_ids, Math.Max(0, index - 8), 48);
+            return _staat.Zorg(_ids[index]) ?? throw new InvalidOperationException("Nummer ontbreekt in de database.");
+        }
         set => throw new NotSupportedException();
     }
 

@@ -20,6 +20,7 @@
               SelectionMode="Extended"
               CanUserSortColumns="True"
               CanUserReorderColumns="True"
+              RowHeight="36"
               HeadersVisibility="Column"
               GridLinesVisibility="Horizontal"
               HorizontalScrollBarVisibility="Auto"

@@ -22,6 +22,12 @@ public class SnelheidTests : IDisposable
 
         var zoe = db.ZoekNummers("zoe", "standaard", false);
         Assert.Equal(1, zoe.Totaal);
+        var gezocht = db.TotalenVoorZoek("zoe");
+        Assert.Equal(1, gezocht.Nummers);
+        Assert.Equal(1, gezocht.Artiesten);
+        Assert.Equal(1, gezocht.Albums);
+        Assert.Equal(2, db.TotalenVoorZoek("   ").Nummers);
+        Assert.Equal(0, db.TotalenVoorZoek("...").Nummers);
         Assert.Equal("Blauw", db.LeesEen(zoe.Ids[0])!.Title);
 
         var beide = db.ZoekNummers("zoe nacht", "standaard", false);

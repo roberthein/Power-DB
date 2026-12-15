@@ -62,6 +62,7 @@ public partial class InstellingenViewModel : ObservableObject
         _herlaad = herlaad;
         _leven = leven;
         TekstProcent = voorkeuren.TekstProcent;
+        GelijkVolume = voorkeuren.GelijkVolume;
         IsLicht = voorkeuren.Thema == "licht";
         IsDonker = voorkeuren.Thema == "donker";
         IsSysteem = voorkeuren.Thema is not ("licht" or "donker");
@@ -74,6 +75,7 @@ public partial class InstellingenViewModel : ObservableObject
     [ObservableProperty] public partial ObservableCollection<BronRij> Bronnen { get; set; } = [];
     [ObservableProperty] public partial ObservableCollection<ProbleemRij> Problemen { get; set; } = [];
     [ObservableProperty] public partial int TekstProcent { get; set; } = 100;
+    [ObservableProperty] public partial bool GelijkVolume { get; set; } = true;
     [ObservableProperty] public partial bool IsLicht { get; set; }
     [ObservableProperty] public partial bool IsDonker { get; set; }
     [ObservableProperty] public partial bool IsSysteem { get; set; }
@@ -104,6 +106,15 @@ public partial class InstellingenViewModel : ObservableObject
         _bewaar();
     }
 
+    partial void OnGelijkVolumeChanged(bool value)
+    {
+        if (!_klaar)
+            return;
+        _voorkeuren.GelijkVolume = value;
+        Hoofd.Speler.ZetGelijkVolume(value);
+        _bewaar();
+    }
+
     partial void OnIsLichtChanged(bool value) { if (value) ZetThema("licht"); }
     partial void OnIsDonkerChanged(bool value) { if (value) ZetThema("donker"); }
     partial void OnIsSysteemChanged(bool value) { if (value) ZetThema("systeem"); }
@@ -128,8 +139,9 @@ public partial class InstellingenViewModel : ObservableObject
         Problemen = new ObservableCollection<ProbleemRij>(_db.Problemen().Select(NaarProbleem));
         var ontbrekend = _db.AantalOntbrekend();
         OntbrekendTekst = ontbrekend == 0
-            ? "Geen ontbrekende nummers."
-            : Nl.Aantal(ontbrekend, "nummer is niet gevonden bij de laatste scan.", "nummers zijn niet gevonden bij de laatste scan.");
+            ? "Een scan van een aangesloten schijf of map haalt nummers weg die daar niet meer staan. Er staan nu geen ontbrekende nummers."
+            : "Een scan van een aangesloten schijf of map haalt nummers weg die daar niet meer staan. "
+              + Nl.Aantal(ontbrekend, "nummer is bij afspelen niet gevonden.", "nummers zijn bij afspelen niet gevonden.");
         DatabasePad = _db.Pad;
         OnPropertyChanged(nameof(HeeftProblemen));
         OnPropertyChanged(nameof(ProbleemKop));

@@ -10,6 +10,7 @@ public sealed class LibVlcAfspeler : IDisposable
     LibVLC? _lib;
     MediaPlayer? _speler;
     Media? _media;
+    bool _gelijkVolume = true;
     Equalizer? _eq;
     bool _einde;
     bool _foutSignaal;
@@ -126,6 +127,12 @@ public sealed class LibVlcAfspeler : IDisposable
 
         _media?.Dispose();
         _media = new Media(_lib, pad, FromType.FromPath);
+        if (_gelijkVolume)
+        {
+            foreach (var optie in GelijkVolume.Opties)
+                _media.AddOption(optie);
+        }
+
         _speler.Play(_media);
         if (_eq is not null)
             _speler.SetEqualizer(_eq);
@@ -152,6 +159,8 @@ public sealed class LibVlcAfspeler : IDisposable
     public long Tijd => _speler?.Time ?? 0;
     public long Lengte => _speler?.Length ?? 0;
     public bool Speelt => _speler?.IsPlaying ?? false;
+
+    public void ZetGelijkVolume(bool aan) => _gelijkVolume = aan;
 
     public void ZetVolume(int procent)
     {
@@ -223,4 +232,23 @@ public sealed class LibVlcAfspeler : IDisposable
         _speler?.Dispose();
         _lib?.Dispose();
     }
+}
+
+static class GelijkVolume
+{
+    public static readonly string[] Opties =
+    [
+        ":audio-replay-gain-mode=track",
+        ":audio-replay-gain-preamp=0",
+        ":audio-filter=compressor,normvol",
+        ":compressor-rms-peak=0.1",
+        ":compressor-attack=30",
+        ":compressor-release=400",
+        ":compressor-threshold=-16",
+        ":compressor-ratio=3",
+        ":compressor-knee=2.5",
+        ":compressor-makeup-gain=6",
+        ":norm-buff-size=12",
+        ":norm-max-level=1.2"
+    ];
 }

@@ -17,6 +17,7 @@ public sealed class ScanResult
     public int Gelezen { get; init; }
     public int Ongewijzigd { get; init; }
     public int Problemen { get; init; }
+    public int Verwijderd { get; init; }
     public bool Afgebroken { get; init; }
     public bool NietBereikbaar { get; init; }
     public string? Melding { get; init; }
@@ -139,28 +140,32 @@ public sealed class LibraryScanner
 
         _db.VervangProblemen(sourceId, problemen);
 
-        var wijzigingen = new List<(long Id, bool Missing)>();
+        var terug = new List<(long Id, bool Missing)>();
+        var weg = new List<long>();
         foreach (var plek in _db.Plekken(sourceId))
         {
             var oordeel = Ontbrekend.Beoordeel(bron.Path, plek.FilePath, seen, listed, children);
-            var ontbreekt = oordeel switch
+            if (oordeel == Ontbrekend.Oordeel.Aanwezig)
             {
-                Ontbrekend.Oordeel.Aanwezig => false,
-                Ontbrekend.Oordeel.Ontbreekt => true,
-                _ => plek.Missing
-            };
-            if (ontbreekt != plek.Missing)
-                wijzigingen.Add((plek.Id, ontbreekt));
+                if (plek.Missing)
+                    terug.Add((plek.Id, false));
+                continue;
+            }
+
+            if (oordeel == Ontbrekend.Oordeel.Ontbreekt)
+                weg.Add(plek.Id);
         }
 
-        _db.ZetOntbreekt(wijzigingen);
+        _db.ZetOntbreekt(terug);
+        var verwijderd = _db.VerwijderTracks(weg);
         _db.ZetLaatsteScan(sourceId, DateTime.UtcNow);
         return new ScanResult
         {
             Gevonden = seen.Count,
             Gelezen = teLezen.Count,
             Ongewijzigd = Math.Max(0, seen.Count - teLezen.Count),
-            Problemen = problemen.Count
+            Problemen = problemen.Count,
+            Verwijderd = verwijderd
         };
     }
 
@@ -275,7 +280,8 @@ public sealed class LibraryScanner
                     continue;
                 }
 
-                seen.Add(bestand);
+                if (!seen.Add(bestand))
+                    continue;
                 try
                 {
                     var info = new FileInfo(entry);

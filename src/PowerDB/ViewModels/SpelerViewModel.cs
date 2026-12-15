@@ -93,6 +93,7 @@ public partial class SpelerViewModel : ObservableObject
         _voorkeuren = voorkeuren;
         _bewaar = bewaar;
         Volume = voorkeuren.Volume;
+        _engine.ZetGelijkVolume(voorkeuren.GelijkVolume);
         Willekeurig = voorkeuren.Willekeurig;
         Herhalen = voorkeuren.Herhalen;
         _wachtrij.SetShuffle(Willekeurig);
@@ -108,6 +109,29 @@ public partial class SpelerViewModel : ObservableObject
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _timer.Tick += (_, _) => Hartslag();
         _timer.Start();
+    }
+
+    public void ZetGelijkVolume(bool aan)
+    {
+        var tijd = _engine.Tijd;
+        var pad = Huidig?.Pad;
+        var speelde = Speelt && !string.IsNullOrWhiteSpace(pad);
+        _engine.ZetGelijkVolume(aan);
+        if (!speelde || pad is null)
+            return;
+        try
+        {
+            _engine.SpeelBestand(pad);
+            if (tijd > 0)
+                _engine.Zoek(tijd);
+            _engine.ZetVolume(Volume);
+            _engine.ZetDempen(Gedempt);
+            PasEqualizer();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine("Gelijk volume wisselen mislukt: " + ex.Message);
+        }
     }
 
     public ObservableCollection<WachtrijRegel> Wachtrij { get; } = [];

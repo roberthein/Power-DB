@@ -28,6 +28,12 @@ public static class Paden
     public static string Stempel(DateTime utc) =>
         utc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
+    public static bool CaseOngevoelig() =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
+    public static string DatabaseSleutel(string pad) =>
+        string.IsNullOrEmpty(pad) || !CaseOngevoelig() ? pad : pad.ToLowerInvariant();
+
     public static bool? MapAanwezig(string pad, int tijdMs) =>
         Aanwezig(pad, tijdMs, Directory.Exists);
 

@@ -27,8 +27,15 @@
             </StackPanel>
 
             <StackPanel Spacing="8">
+                <TextBlock Text="Afspelen" Classes="kop"/>
+                <CheckBox Content="Gelijk volume" IsChecked="{Binding GelijkVolume}"/>
+                <TextBlock Text="Nummers klinken ongeveer even hard. Zet dit uit als je het originele volume wilt."
+                           Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
                 <TextBlock Text="Mappen" Classes="kop"/>
-                <TextBlock Text="Power DB leest de bestanden op hun plek, inclusief elke submap. Er wordt niets gekopieerd."
+                <TextBlock Text="Power DB leest de bestanden op hun plek, inclusief elke submap. Er wordt niets gekopieerd. Opnieuw inlezen voegt geen dubbele nummers toe en haalt nummers weg die niet meer in die map of op die schijf staan. Een schijf die niet is aangesloten blijft ongemoeid."
                            Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                     <TextBox Text="{Binding Hoofd.PadTekst}" PlaceholderText="D:\Muziek, \\nas\muziek of /Volumes/Muziek"/>

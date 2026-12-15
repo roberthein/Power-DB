@@ -37,6 +37,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     CancellationTokenSource? _scan;
     string _zoekConcept = "";
     int _herlaad;
+    int _telling;
     bool _bezigBeschikbaar;
     bool _vensterOpen;
     bool _schermKlaar;
@@ -100,11 +101,19 @@ public partial class MainViewModel : ObservableObject, ITrackActies
     {
         try
         {
-            var n = await Task.Run(() => _db.HerstelHoezen());
-            if (n <= 0)
+            var totaal = 0;
+            for (var i = 0; i < 8 && !_leven.IsCancellationRequested; i++)
+            {
+                var n = await Task.Run(() => _db.HerstelHoezen(80));
+                totaal += n;
+                if (n == 0)
+                    break;
+                await Task.Delay(40, _leven.Token);
+            }
+
+            if (totaal <= 0)
                 return;
             HoesCache.Leeg();
-            await HerlaadAsync();
             Speler.WerkHoesBij();
         }
         catch (Exception ex)
@@ -400,6 +409,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         ImportWaarde = 0;
         _scan = CancellationTokenSource.CreateLinkedTokenSource(_leven.Token);
         var problemen = 0;
+        var verwijderd = 0;
         var meldingen = new List<string>();
         try
         {
@@ -410,6 +420,7 @@ public partial class MainViewModel : ObservableObject, ITrackActies
                 var voortgang = new Progress<ScanProgress>(ToonVoortgang);
                 var resultaat = await _scanner.ScanAsync(id, voortgang, _scan.Token);
                 problemen += resultaat.Problemen;
+                verwijderd += resultaat.Verwijderd;
                 if (resultaat.Afgebroken)
                 {
                     meldingen.Add(resultaat.Melding ?? "Inlezen gestopt.");
@@ -420,6 +431,8 @@ public partial class MainViewModel : ObservableObject, ITrackActies
                     meldingen.Add(resultaat.Melding);
             }
 
+            if (verwijderd > 0)
+                meldingen.Add(Nl.Aantal(verwijderd, "nummer stond niet meer op de schijf en is uit de database gehaald.", "nummers stonden niet meer op de schijf en zijn uit de database gehaald."));
             if (meldingen.Count == 0 && problemen > 0)
                 meldingen.Add(Nl.Aantal(problemen, "bestand kon niet worden gelezen.", "bestanden konden niet worden gelezen."));
             ScanMelding = string.Join(" ", meldingen);
@@ -560,6 +573,28 @@ public partial class MainViewModel : ObservableObject, ITrackActies
 
     void PasZoek()
     {
+        var zoek = _zoekConcept;
+        var telling = ++_telling;
+        _ = Task.Run(() =>
+        {
+            DatabaseTotalen totalen;
+            try
+            {
+                totalen = _db.TotalenVoorZoek(zoek);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine("Tellen mislukt: " + ex.Message);
+                return;
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (telling == _telling)
+                    ZetTotalen(totalen);
+            });
+        });
+
         switch (Scherm)
         {
             case Scherm.Bestandsnaam:

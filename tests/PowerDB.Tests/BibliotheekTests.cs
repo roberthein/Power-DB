@@ -9,7 +9,7 @@ public class BibliotheekTests : IDisposable
     public void Dispose() => Directory.Delete(_map, true);
 
     [Fact]
-    public async Task Scan_bewaart_beoordeling_en_markeert_alleen_echt_verdwenen_bestanden()
+    public async Task Scan_bewaart_beoordeling_en_haalt_verdwenen_bestanden_weg()
     {
         var muziek = Path.Combine(_map, "muziek");
         Directory.CreateDirectory(muziek);
@@ -39,17 +39,26 @@ public class BibliotheekTests : IDisposable
 
         db.ZetBeoordeling(blijvenTrack.Id, 5);
         db.NoteerAfspeel(blijvenTrack.Id, new DateTime(2026, 12, 6, 12, 0, 0, DateTimeKind.Utc));
+        var lijst = db.MaakAfspeellijst("Avond");
+        db.VoegAanAfspeellijst(lijst, tracks.Select(t => t.Id).ToList());
+
+        var opnieuw = await scanner.ScanAsync(bronId, null, CancellationToken.None);
+        Assert.Equal(2, opnieuw.Gevonden);
+        Assert.Equal(0, opnieuw.Verwijderd);
+        Assert.Equal(2, db.AlleTracks().Count);
+
         File.Delete(weg);
 
         var tweede = await scanner.ScanAsync(bronId, null, CancellationToken.None);
         Assert.Equal(1, tweede.Gevonden);
+        Assert.Equal(1, tweede.Verwijderd);
         tracks = db.AlleTracks();
-        Assert.Equal(2, tracks.Count);
-        blijvenTrack = Assert.Single(tracks, t => t.Title == "Blijven");
+        blijvenTrack = Assert.Single(tracks);
+        Assert.Equal("Blijven", blijvenTrack.Title);
         Assert.Equal(5, blijvenTrack.Rating);
         Assert.Equal(1, blijvenTrack.PlayCount);
         Assert.False(blijvenTrack.Missing);
-        Assert.True(Assert.Single(tracks, t => t.Title == "Weg").Missing);
+        Assert.Equal([blijvenTrack.Id], db.AfspeellijstIds(lijst));
 
         Directory.Delete(muziek, true);
         var derde = await scanner.ScanAsync(bronId, null, CancellationToken.None);
@@ -137,6 +146,10 @@ public class BibliotheekTests : IDisposable
         Assert.Equal("donker", terug.Thema);
         Assert.Equal(130, terug.TekstProcent);
         Assert.Equal(40, terug.Volume);
+        Assert.True(terug.GelijkVolume);
+        voorkeuren.GelijkVolume = false;
+        voorkeuren.SlaOp(db);
+        Assert.False(Voorkeuren.Laad(db).GelijkVolume);
         Assert.True(terug.Willekeurig);
         Assert.Equal("alles", terug.Herhalen);
 

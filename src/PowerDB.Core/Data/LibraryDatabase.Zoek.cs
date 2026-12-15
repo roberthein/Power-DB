@@ -32,6 +32,7 @@ public sealed partial class LibraryDatabase
     long[]? _lijstIds;
     string? _lijstSleutel;
     int _indexBezig;
+    int _indexStaat = -1;
 
     public bool ZoekindexKlaar
     {
@@ -51,10 +52,58 @@ public sealed partial class LibraryDatabase
             if (ZoekindexKlaar)
                 return;
             VulZoekindex();
+            lock (_poort)
+                IndexKlaarBinnen();
         }
         finally
         {
             Interlocked.Exchange(ref _indexBezig, 0);
+        }
+    }
+
+    public DatabaseTotalen TotalenVoorZoek(string? zoek)
+    {
+        lock (_poort)
+        {
+            var (stand, match) = LeesStand(zoek);
+            if (stand == ZoekStand.Niets)
+                return new DatabaseTotalen(0, 0, 0, 0);
+            if (stand != ZoekStand.Termen || match is null)
+                return Totalen();
+            using var cmd = Opdracht("""
+                SELECT
+                    COUNT(*),
+                    COUNT(DISTINCT CASE WHEN t.album <> '' THEN t.album END),
+                    COUNT(DISTINCT CASE WHEN t.artist <> '' THEN t.artist END)
+                FROM tracks t
+                JOIN tracks_fts ON tracks_fts.rowid = t.id
+                WHERE tracks_fts MATCH $m
+                """);
+            cmd.Parameters.AddWithValue("$m", match);
+            using var lezer = cmd.ExecuteReader();
+            lezer.Read();
+            var nummers = lezer.GetInt64(0);
+            return new DatabaseTotalen(nummers, nummers, lezer.GetInt64(1), lezer.GetInt64(2));
+        }
+    }
+
+    public IReadOnlyList<Track> LeesVeel(IReadOnlyList<long> ids)
+    {
+        if (ids.Count == 0)
+            return [];
+        lock (_poort)
+        {
+            var namen = new string[ids.Count];
+            for (var i = 0; i < namen.Length; i++)
+                namen[i] = "$v" + i;
+            using var cmd = Opdracht(TrackSql + " WHERE t.id IN (" + string.Join(", ", namen) + ")");
+            for (var i = 0; i < ids.Count; i++)
+                cmd.Parameters.AddWithValue(namen[i], ids[i]);
+            using var lezer = cmd.ExecuteReader();
+            var lijst = new List<Track>(ids.Count);
+            while (lezer.Read())
+                lijst.Add(LeesTrack(lezer));
+            return lijst;
         }
     }
 
@@ -351,13 +400,25 @@ public sealed partial class LibraryDatabase
     {
         _lijstIds = null;
         _lijstSleutel = null;
+        _totalenCache = null;
+    }
+
+    void InvalideerVolgorde()
+    {
+        _lijstIds = null;
+        _lijstSleutel = null;
     }
 
     bool IndexKlaarBinnen()
     {
+        if (_indexStaat == 1)
+            return true;
         using var tracks = Opdracht("SELECT COUNT(*) FROM tracks");
         using var fts = Opdracht("SELECT COUNT(*) FROM tracks_fts");
-        return AlsLang(tracks.ExecuteScalar()) == AlsLang(fts.ExecuteScalar());
+        var klaar = AlsLang(tracks.ExecuteScalar()) == AlsLang(fts.ExecuteScalar());
+        if (klaar)
+            _indexStaat = 1;
+        return klaar;
     }
 
     int AantalTracks()

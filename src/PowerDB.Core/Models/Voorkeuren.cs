@@ -39,6 +39,7 @@ public sealed class Voorkeuren
     public string Thema { get; set; } = "systeem";
     public int TekstProcent { get; set; } = 100;
     public int Volume { get; set; } = 80;
+    public bool GelijkVolume { get; set; } = true;
     public bool Willekeurig { get; set; }
     public string Herhalen { get; set; } = "uit";
     public double VensterBreedte { get; set; } = 1240;
@@ -71,6 +72,7 @@ public sealed class Voorkeuren
         {
             Thema = db.LeesInstelling("thema") ?? "systeem",
             Volume = Parse(db.LeesInstelling("volume"), 80),
+            GelijkVolume = db.LeesInstelling("gelijkvolume") != "0",
             TekstProcent = Parse(db.LeesInstelling("tekst"), 100),
             Willekeurig = db.LeesInstelling("shuffle") == "1",
             Herhalen = db.LeesInstelling("herhalen") ?? "uit",
@@ -87,6 +89,7 @@ public sealed class Voorkeuren
         Normaliseer();
         db.SchrijfInstelling("thema", Thema);
         db.SchrijfInstelling("volume", Volume.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        db.SchrijfInstelling("gelijkvolume", GelijkVolume ? "1" : "0");
         db.SchrijfInstelling("tekst", TekstProcent.ToString(System.Globalization.CultureInfo.InvariantCulture));
         db.SchrijfInstelling("shuffle", Willekeurig ? "1" : "0");
         db.SchrijfInstelling("herhalen", Herhalen);
