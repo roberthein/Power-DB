@@ -12,7 +12,6 @@
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource ZachtBrush}"/>
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Instellingen" FontWeight="SemiBold" Margin="10,8,10,10"/>
                     <Button Classes="nav" Classes.actief="{Binding IsWeergave}" Content="Weergave" Command="{Binding KiesDeelCommand}" CommandParameter="Weergave"/>
                     <Button Classes="nav" Classes.actief="{Binding IsAfspelen}" Content="Afspelen" Command="{Binding KiesDeelCommand}" CommandParameter="Afspelen"/>
                     <Button Classes="nav" Classes.actief="{Binding IsBibliotheek}" Content="Bibliotheek" Command="{Binding KiesDeelCommand}" CommandParameter="Bibliotheek"/>
