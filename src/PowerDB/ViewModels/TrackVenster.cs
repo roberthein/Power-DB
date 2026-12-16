@@ -1,10 +1,16 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.Globalization;
+using Avalonia.Collections;
 using PowerDB.Core;
 
 namespace PowerDB.ViewModels;
 
-public sealed class TrackVenster : IList, IList<TrackRij>, INotifyCollectionChanged
+/// <summary>
+/// Het raster ziet dit als zijn eigen weergave. Daardoor kopieert het niet alle rijen:
+/// het vraagt het aantal en daarna alleen de rijen die op het scherm staan.
+/// </summary>
+public sealed class TrackVenster : IList, IList<TrackRij>, IDataGridCollectionView
 {
     readonly BibliotheekStaat _staat;
     readonly long[]? _ids;
@@ -16,6 +22,8 @@ public sealed class TrackVenster : IList, IList<TrackRij>, INotifyCollectionChan
     TrackRij?[] _venster = [];
     int _start = -1;
     long[]? _idsCache;
+    int _huidig = -1;
+    Func<object, bool> _filter = static _ => true;
 
     public TrackVenster(BibliotheekStaat staat, long[] ids)
     {
@@ -49,6 +57,82 @@ public sealed class TrackVenster : IList, IList<TrackRij>, INotifyCollectionChan
     {
         add { }
         remove { }
+    }
+
+    public CultureInfo Culture { get; set; } = CultureInfo.CurrentCulture;
+    public IEnumerable SourceCollection => this;
+    public Func<object, bool> Filter
+    {
+        get => _filter;
+        set => _filter = value ?? (static _ => true);
+    }
+    public bool CanFilter => false;
+    public DataGridSortDescriptionCollection SortDescriptions { get; } = new();
+    public bool CanSort => false;
+    public bool CanGroup => false;
+    public bool IsGrouping => false;
+    public int GroupingDepth => 0;
+    public IAvaloniaReadOnlyList<object> Groups => GeenGroepen;
+    public bool IsEmpty => _totaal == 0;
+    public object CurrentItem => _huidig >= 0 && _huidig < _totaal ? this[_huidig] : null!;
+    static readonly AvaloniaList<object> GeenGroepen = [];
+    public int CurrentPosition => _huidig;
+    public bool IsCurrentAfterLast => _totaal == 0 || _huidig >= _totaal;
+    public bool IsCurrentBeforeFirst => _huidig < 0;
+    public event EventHandler<DataGridCurrentChangingEventArgs>? CurrentChanging;
+    public event EventHandler? CurrentChanged;
+
+    public bool Contains(object item) => item is TrackRij rij && Contains(rij);
+
+    public string GetGroupingPropertyNameAtDepth(int level) => "";
+
+    public void Refresh()
+    {
+    }
+
+    public IDisposable DeferRefresh() => Niets.Los;
+
+    public bool MoveCurrentToFirst() => Verplaats(_totaal == 0 ? -1 : 0);
+
+    public bool MoveCurrentToLast() => Verplaats(_totaal == 0 ? -1 : _totaal - 1);
+
+    public bool MoveCurrentToNext() => Verplaats(_huidig + 1);
+
+    public bool MoveCurrentToPrevious() => Verplaats(_huidig - 1);
+
+    public bool MoveCurrentTo(object item)
+    {
+        if (item is not TrackRij rij)
+            return false;
+        var index = IndexOf(rij);
+        return index >= 0 && Verplaats(index);
+    }
+
+    public bool MoveCurrentToPosition(int position) => Verplaats(position);
+
+    bool Verplaats(int positie)
+    {
+        if (positie < -1)
+            positie = -1;
+        if (positie >= _totaal)
+            positie = _totaal == 0 ? -1 : _totaal;
+        if (positie == _huidig)
+            return positie >= 0 && positie < _totaal;
+        var args = new DataGridCurrentChangingEventArgs();
+        CurrentChanging?.Invoke(this, args);
+        if (args.Cancel)
+            return false;
+        _huidig = positie;
+        CurrentChanged?.Invoke(this, EventArgs.Empty);
+        return positie >= 0 && positie < _totaal;
+    }
+
+    sealed class Niets : IDisposable
+    {
+        public static readonly Niets Los = new();
+        public void Dispose()
+        {
+        }
     }
 
     public TrackRij this[int index]

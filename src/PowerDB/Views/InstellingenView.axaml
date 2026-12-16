@@ -3,124 +3,220 @@
              xmlns:vm="using:PowerDB.ViewModels"
              x:Class="PowerDB.Views.InstellingenView"
              x:DataType="vm:InstellingenViewModel">
-    <ScrollViewer>
-        <StackPanel Margin="8,0,24,24" Spacing="22" MaxWidth="760" HorizontalAlignment="Left">
-            <StackPanel Spacing="8">
-                <TextBlock Text="Bijwerken" Classes="kop"/>
-                <TextBlock Text="{Binding BijwerkUitleg}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding BijwerkStatus}" TextWrapping="Wrap"/>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="start" Content="Bijwerken" Command="{Binding BijwerkenCommand}" IsEnabled="{Binding KanBijwerken}"/>
-                    <Button Classes="tekst" Content="Opnieuw controleren" Command="{Binding ControleerCommand}" IsEnabled="{Binding !BijwerkBezig}"/>
+    <Grid ColumnDefinitions="232,*" Margin="0,0,16,8">
+        <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="8" Margin="0,0,16,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Bottom"
+                           Text="{Binding VersieRegel}"
+                           Margin="10,12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource ZachtBrush}"/>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Instellingen" FontWeight="SemiBold" Margin="10,8,10,10"/>
+                    <Button Classes="nav" Classes.actief="{Binding IsWeergave}" Content="Weergave" Command="{Binding KiesDeelCommand}" CommandParameter="Weergave"/>
+                    <Button Classes="nav" Classes.actief="{Binding IsAfspelen}" Content="Afspelen" Command="{Binding KiesDeelCommand}" CommandParameter="Afspelen"/>
+                    <Button Classes="nav" Classes.actief="{Binding IsBibliotheek}" Content="Bibliotheek" Command="{Binding KiesDeelCommand}" CommandParameter="Bibliotheek"/>
+                    <Button Classes="nav" Classes.actief="{Binding IsDatabase}" Content="Database" Command="{Binding KiesDeelCommand}" CommandParameter="Database"/>
+                    <Button Classes="nav" Classes.actief="{Binding IsBijwerken}" Content="Bijwerken" Command="{Binding KiesDeelCommand}" CommandParameter="Bijwerken"/>
+                    <Button Classes="nav" Classes.actief="{Binding IsDiagnose}" Content="Diagnose" Command="{Binding KiesDeelCommand}" CommandParameter="Diagnose" IsVisible="{Binding ToonDiagnose}" Margin="0,12,0,0"/>
                 </StackPanel>
-            </StackPanel>
+            </DockPanel>
+        </Border>
 
-            <StackPanel Spacing="8">
-                <TextBlock Text="Uiterlijk" Classes="kop"/>
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                    <RadioButton GroupName="thema" Content="Licht" IsChecked="{Binding IsLicht}"/>
-                    <RadioButton GroupName="thema" Content="Donker" IsChecked="{Binding IsDonker}"/>
-                    <RadioButton GroupName="thema" Content="Systeem" IsChecked="{Binding IsSysteem}"/>
-                </StackPanel>
-                <TextBlock Text="{Binding TekstLabel}"/>
-                <Slider Minimum="90" Maximum="160" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding TekstProcent}"/>
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-                <TextBlock Text="Afspelen" Classes="kop"/>
-                <CheckBox Content="Gelijk volume" IsChecked="{Binding GelijkVolume}"/>
-                <TextBlock Text="Nummers klinken ongeveer even hard. Zet dit uit als je het originele volume wilt."
-                           Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-                <TextBlock Text="Mappen" Classes="kop"/>
-                <TextBlock Text="Power DB leest de bestanden op hun plek, inclusief elke submap. Er wordt niets gekopieerd. Opnieuw inlezen voegt geen dubbele nummers toe en haalt nummers weg die niet meer in die map of op die schijf staan. Een schijf die niet is aangesloten blijft ongemoeid."
-                           Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding Hoofd.PadTekst}" PlaceholderText="D:\Muziek, \\nas\muziek of /Volumes/Muziek"/>
-                    <Button Grid.Column="1" Classes="tekst" Content="Bladeren" Command="{Binding Hoofd.BladerenCommand}"/>
-                    <Button Grid.Column="2" Classes="tekst" Content="Schijf" Command="{Binding Hoofd.KiesSchijfCommand}"/>
-                    <Button Grid.Column="3" Classes="start" Content="Toevoegen" Command="{Binding Hoofd.PadToevoegenCommand}"/>
-                </Grid>
-                <TextBlock Text="{Binding Hoofd.PadMelding}" Foreground="{DynamicResource MeldingBrush}" TextWrapping="Wrap" IsVisible="{Binding Hoofd.HeeftPadMelding}"/>
-                <ItemsControl ItemsSource="{Binding Bronnen}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:BronRij">
-                            <Border BorderBrush="{DynamicResource LijnBrush}" BorderThickness="0,0,0,1" Padding="0,10">
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Pad}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
-                                        <TextBlock Text="{Binding Status}" />
-                                        <TextBlock Text="{Binding Laatst}" Foreground="{DynamicResource ZachtBrush}"/>
-                                    </StackPanel>
-                                    <Button Grid.Column="1" Classes="tekst" Content="Inlezen" Command="{Binding InlezenCommand}" VerticalAlignment="Center"/>
-                                    <Button Grid.Column="2" Classes="tekst" Content="Weghalen" Command="{Binding VerwijderenCommand}" VerticalAlignment="Center"/>
+        <ScrollViewer Grid.Column="1">
+            <Panel>
+                <StackPanel Spacing="14" IsVisible="{Binding IsWeergave}" MaxWidth="720" HorizontalAlignment="Left">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Weergave" Classes="kop"/>
+                        <TextBlock Text="Kies hoe Power DB eruitziet op dit scherm." Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Thema" FontWeight="SemiBold"/>
+                            <Border Background="{DynamicResource PapierBrush}" CornerRadius="10" Padding="4">
+                                <Grid ColumnDefinitions="*,*,*">
+                                    <Button Classes="tekst" Classes.aan="{Binding IsLicht}" Content="Licht" Command="{Binding KiesThemaCommand}" CommandParameter="licht" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                    <Button Grid.Column="1" Classes="tekst" Classes.aan="{Binding IsDonker}" Content="Donker" Command="{Binding KiesThemaCommand}" CommandParameter="donker" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                    <Button Grid.Column="2" Classes="tekst" Classes.aan="{Binding IsSysteem}" Content="Systeem" Command="{Binding KiesThemaCommand}" CommandParameter="systeem" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                                 </Grid>
                             </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Classes="tekst" Content="Alles opnieuw inlezen" Command="{Binding AllesInlezenCommand}" HorizontalAlignment="Left"/>
-            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Tekstgrootte" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding TekstLabel}" Foreground="{DynamicResource ZachtBrush}" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Slider Minimum="90" Maximum="160" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding TekstProcent}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Sneltoetsen" FontWeight="SemiBold"/>
+                            <TextBlock Text="Spatie speelt of pauzeert. Ctrl+F gaat naar het zoekveld. Mediatoetsen werken als het toetsenbord ze heeft." TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
-            <StackPanel Spacing="8">
-                <TextBlock Text="Ontbrekend" Classes="kop"/>
-                <TextBlock Text="{Binding OntbrekendTekst}" TextWrapping="Wrap"/>
-                <Button Classes="tekst" Content="Ontbrekende nummers weghalen" Command="{Binding OntbrekendWegCommand}" HorizontalAlignment="Left"/>
-            </StackPanel>
+                <StackPanel Spacing="14" IsVisible="{Binding IsAfspelen}" MaxWidth="720" HorizontalAlignment="Left">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Afspelen" Classes="kop"/>
+                        <TextBlock Text="Dit geldt voor elk nummer dat je hierna start." Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4" Margin="0,0,16,0">
+                                <TextBlock Text="Gelijk volume" FontWeight="SemiBold"/>
+                                <TextBlock Text="Nummers klinken ongeveer even hard. Zet dit uit als je het originele volume wilt." TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding GelijkVolume}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
 
-            <StackPanel Spacing="8">
-                <TextBlock Text="Problemen bij het lezen" Classes="kop"/>
-                <TextBlock Text="{Binding ProbleemKop}" Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
-                <ScrollViewer MaxHeight="320"
-                              HorizontalScrollBarVisibility="Disabled"
-                              IsVisible="{Binding HeeftProblemen}">
-                    <ItemsControl ItemsSource="{Binding Problemen}">
+                <StackPanel Spacing="14" IsVisible="{Binding IsBibliotheek}" MaxWidth="760" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Bibliotheek" Classes="kop"/>
+                        <TextBlock Text="Mappen blijven op hun plek. Opnieuw inlezen voegt geen dubbele nummers toe en haalt weg wat niet meer op een aangesloten schijf staat." Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Map toevoegen" FontWeight="SemiBold"/>
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                                <TextBox Text="{Binding Hoofd.PadTekst}" PlaceholderText="D:\Muziek, \\nas\muziek of /Volumes/Muziek"/>
+                                <Button Grid.Column="1" Classes="tekst" Content="Bladeren" Command="{Binding Hoofd.BladerenCommand}"/>
+                                <Button Grid.Column="2" Classes="tekst" Content="Schijf" Command="{Binding Hoofd.KiesSchijfCommand}"/>
+                                <Button Grid.Column="3" Classes="start" Content="Toevoegen" Command="{Binding Hoofd.PadToevoegenCommand}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Hoofd.PadMelding}" Foreground="{DynamicResource MeldingBrush}" TextWrapping="Wrap" IsVisible="{Binding Hoofd.HeeftPadMelding}"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Nog geen map. Plak hierboven een pad of kies een schijf."
+                               IsVisible="{Binding HeeftGeenBronnen}"
+                               Foreground="{DynamicResource ZachtBrush}"
+                               TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding Bronnen}" IsVisible="{Binding HeeftBronnen}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ProbleemRij">
-                                <Border Background="{DynamicResource ZijdeBrush}"
-                                        CornerRadius="8"
-                                        Padding="12,10"
-                                        Margin="0,0,0,8">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding Naam}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Bericht}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Map}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource ZachtBrush}"
-                                                   TextWrapping="Wrap"
-                                                   IsVisible="{Binding HeeftMap}"/>
-                                    </StackPanel>
+                            <DataTemplate x:DataType="vm:BronRij">
+                                <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16" Margin="0,0,0,10">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Pad}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
+                                            <TextBlock>
+                                                <Run Text="{Binding Status}"/>
+                                                <Run Text=" · "/>
+                                                <Run Text="{Binding Laatst}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="tekst" Content="Inlezen" Command="{Binding InlezenCommand}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="2" Classes="tekst" Content="Weghalen" Command="{Binding VerwijderenCommand}" VerticalAlignment="Center"/>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </ScrollViewer>
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-                <TextBlock Text="Database" Classes="kop"/>
-                <TextBlock Text="{Binding Hoofd.NummersTekst}"/>
-                <TextBlock Text="{Binding Hoofd.ArtiestenTekst}"/>
-                <TextBlock Text="{Binding Hoofd.AlbumsTekst}"/>
-                <TextBlock Text="Een hoes die bij het inlezen in het bestand zat, blijft in de database. Die zie je ook als de schijf later niet is aangesloten. Power DB kopieert de muziek zelf niet." TextWrapping="Wrap"/>
-                <TextBlock Text="Beoordelingen, afspeelbeurten, afspeellijsten en verbeterde titel, artiest, album of componist staan alleen in deze database. Power DB schrijft niets terug in de muziekbestanden." TextWrapping="Wrap"/>
-                <TextBlock Text="Een kopie neemt die gegevens mee naar een andere computer. De muziek zelf blijft op de schijf. Als het pad daar anders begint, vul je bij het inlezen het oude en het nieuwe begin in." TextWrapping="Wrap"/>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="tekst" Content="Kopie opslaan…" Command="{Binding Hoofd.KopieOpslaanCommand}"/>
-                    <Button Classes="tekst" Content="Database inlezen…" Command="{Binding Hoofd.DatabaseInlezenCommand}"/>
+                    <Button Classes="tekst" Content="Alles opnieuw inlezen" Command="{Binding AllesInlezenCommand}" HorizontalAlignment="Left"/>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4" Margin="0,0,16,0">
+                                <TextBlock Text="Ontbrekend" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding OntbrekendTekst}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="tekst" Content="Weghalen" Command="{Binding OntbrekendWegCommand}" IsEnabled="{Binding HeeftOntbrekend}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Problemen bij het lezen" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding ProbleemKop}" Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                            <ItemsControl ItemsSource="{Binding Problemen}" IsVisible="{Binding HeeftProblemen}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProbleemRij">
+                                        <Border Background="{DynamicResource PapierBrush}" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding Naam}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Bericht}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Map}" Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap" IsVisible="{Binding HeeftMap}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-                <TextBlock Text="{Binding DatabaseTekst}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
-            </StackPanel>
 
-            <StackPanel Spacing="8">
-                <TextBlock Text="Sneltoetsen" Classes="kop"/>
-                <TextBlock Text="Spatie speelt of pauzeert. Ctrl+F zet de cursor in het zoekveld. Mediatoetsen werken als het toetsenbord ze heeft." TextWrapping="Wrap"/>
-            </StackPanel>
+                <StackPanel Spacing="14" IsVisible="{Binding IsDatabase}" MaxWidth="760" HorizontalAlignment="Left">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Database" Classes="kop"/>
+                        <TextBlock Text="Beoordelingen, afspeellijsten en verbeterde namen staan alleen hier. Power DB schrijft niets terug in de muziekbestanden." Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                            <TextBlock Text="{Binding Hoofd.NummersTekst}" FontWeight="SemiBold"/>
+                        </Border>
+                        <Border Grid.Column="1" Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                            <TextBlock Text="{Binding Hoofd.ArtiestenTekst}" FontWeight="SemiBold"/>
+                        </Border>
+                        <Border Grid.Column="2" Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                            <TextBlock Text="{Binding Hoofd.AlbumsTekst}" FontWeight="SemiBold"/>
+                        </Border>
+                    </Grid>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Kopie" FontWeight="SemiBold"/>
+                            <TextBlock Text="Een kopie neemt de database mee naar een andere computer. De muziek zelf blijft op de schijf. Wijkt het pad daar, vul dan bij het inlezen het oude en het nieuwe begin in." TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="start" Content="Kopie opslaan…" Command="{Binding Hoofd.KopieOpslaanCommand}"/>
+                                <Button Classes="tekst" Content="Database inlezen…" Command="{Binding Hoofd.DatabaseInlezenCommand}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Bestand" FontWeight="SemiBold"/>
+                            <TextBox Text="{Binding DatabasePad}" IsReadOnly="True"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
-            <TextBlock Text="{Binding VersieRegel}" Foreground="{DynamicResource ZachtBrush}"/>
-        </StackPanel>
-    </ScrollViewer>
+                <StackPanel Spacing="14" IsVisible="{Binding IsBijwerken}" MaxWidth="720" HorizontalAlignment="Left">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Bijwerken" Classes="kop"/>
+                        <TextBlock Text="{Binding BijwerkUitleg}" TextWrapping="Wrap" Foreground="{DynamicResource ZachtBrush}"/>
+                    </StackPanel>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="{Binding BijwerkStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="start" Content="Bijwerken" Command="{Binding BijwerkenCommand}" IsEnabled="{Binding KanBijwerken}"/>
+                                <Button Classes="tekst" Content="Opnieuw controleren" Command="{Binding ControleerCommand}" IsEnabled="{Binding !BijwerkBezig}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Spacing="14" IsVisible="{Binding IsDiagnose}" MaxWidth="760" HorizontalAlignment="Left">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Diagnose" Classes="kop"/>
+                        <TextBlock Text="Alleen zichtbaar in deze Ubuntu-sessie. De Windows-uitgave heeft dit scherm niet en maakt geen debugmap." Foreground="{DynamicResource ZachtBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Border Background="{DynamicResource ZijdeBrush}" CornerRadius="12" Padding="8,4">
+                        <ItemsControl ItemsSource="{Binding Diagnose}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DiagnoseRij">
+                                    <Grid ColumnDefinitions="160,*" Margin="8,8">
+                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ZachtBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Waarde}" TextWrapping="Wrap"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </Panel>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

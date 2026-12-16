@@ -94,6 +94,10 @@ public partial class MainViewModel : ObservableObject, ITrackActies
         _beschikbaarTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _beschikbaarTimer.Tick += async (_, _) => await ControleerBronnen();
         _beschikbaarTimer.Start();
+#if DEBUG
+        if (OperatingSystem.IsLinux())
+            DebugBibliotheek.Zorg(_db);
+#endif
         _ = HerlaadAsync();
         _ = BewaarHoezenAsync();
         _ = Instellingen.Controleer();

@@ -17,6 +17,22 @@ public sealed class ProbleemRij
     public bool HeeftMap => Map.Length > 0;
 }
 
+public enum InstellingenDeel
+{
+    Weergave,
+    Afspelen,
+    Bibliotheek,
+    Database,
+    Bijwerken,
+    Diagnose
+}
+
+public sealed class DiagnoseRij
+{
+    public required string Label { get; init; }
+    public required string Waarde { get; init; }
+}
+
 public sealed class BronRij
 {
     public long Id { get; init; }
@@ -74,6 +90,8 @@ public partial class InstellingenViewModel : ObservableObject
 
     [ObservableProperty] public partial ObservableCollection<BronRij> Bronnen { get; set; } = [];
     [ObservableProperty] public partial ObservableCollection<ProbleemRij> Problemen { get; set; } = [];
+    [ObservableProperty] public partial ObservableCollection<DiagnoseRij> Diagnose { get; set; } = [];
+    [ObservableProperty] public partial InstellingenDeel Deel { get; set; } = InstellingenDeel.Weergave;
     [ObservableProperty] public partial int TekstProcent { get; set; } = 100;
     [ObservableProperty] public partial bool GelijkVolume { get; set; } = true;
     [ObservableProperty] public partial bool IsLicht { get; set; }
@@ -89,6 +107,22 @@ public partial class InstellingenViewModel : ObservableObject
     public string BijwerkUitleg =>
         "Power DB kijkt bij het starten of GitHub een nieuwere versie heeft. Bijwerken vervangt alleen het programma en start opnieuw. De database en alle nummers, beoordelingen en afspeellijsten blijven staan.";
 
+    public bool ToonDiagnose =>
+#if DEBUG
+        OperatingSystem.IsLinux();
+#else
+        false;
+#endif
+
+    public bool IsWeergave => Deel == InstellingenDeel.Weergave;
+    public bool IsAfspelen => Deel == InstellingenDeel.Afspelen;
+    public bool IsBibliotheek => Deel == InstellingenDeel.Bibliotheek;
+    public bool IsDatabase => Deel == InstellingenDeel.Database;
+    public bool IsBijwerken => Deel == InstellingenDeel.Bijwerken;
+    public bool IsDiagnose => Deel == InstellingenDeel.Diagnose;
+    public bool HeeftBronnen => Bronnen.Count > 0;
+    public bool HeeftGeenBronnen => Bronnen.Count == 0;
+    public bool HeeftOntbrekend { get; private set; }
     public bool HeeftProblemen => Problemen.Count > 0;
     public string ProbleemKop => Problemen.Count == 0
         ? "Geen problemen bij het lezen."
@@ -115,6 +149,31 @@ public partial class InstellingenViewModel : ObservableObject
         _bewaar();
     }
 
+    partial void OnDeelChanged(InstellingenDeel value)
+    {
+        OnPropertyChanged(nameof(IsWeergave));
+        OnPropertyChanged(nameof(IsAfspelen));
+        OnPropertyChanged(nameof(IsBibliotheek));
+        OnPropertyChanged(nameof(IsDatabase));
+        OnPropertyChanged(nameof(IsBijwerken));
+        OnPropertyChanged(nameof(IsDiagnose));
+    }
+
+    [RelayCommand]
+    void KiesDeel(string deel)
+    {
+        if (Enum.TryParse<InstellingenDeel>(deel, out var gekozen))
+            Deel = gekozen;
+    }
+
+    [RelayCommand]
+    void KiesThema(string thema)
+    {
+        IsLicht = thema == "licht";
+        IsDonker = thema == "donker";
+        IsSysteem = thema == "systeem";
+    }
+
     partial void OnIsLichtChanged(bool value) { if (value) ZetThema("licht"); }
     partial void OnIsDonkerChanged(bool value) { if (value) ZetThema("donker"); }
     partial void OnIsSysteemChanged(bool value) { if (value) ZetThema("systeem"); }
@@ -138,14 +197,37 @@ public partial class InstellingenViewModel : ObservableObject
         }));
         Problemen = new ObservableCollection<ProbleemRij>(_db.Problemen().Select(NaarProbleem));
         var ontbrekend = _db.AantalOntbrekend();
+        HeeftOntbrekend = ontbrekend > 0;
         OntbrekendTekst = ontbrekend == 0
             ? "Een scan van een aangesloten schijf of map haalt nummers weg die daar niet meer staan. Er staan nu geen ontbrekende nummers."
             : "Een scan van een aangesloten schijf of map haalt nummers weg die daar niet meer staan. "
               + Nl.Aantal(ontbrekend, "nummer is bij afspelen niet gevonden.", "nummers zijn bij afspelen niet gevonden.");
         DatabasePad = _db.Pad;
+        if (ToonDiagnose)
+            Diagnose = new ObservableCollection<DiagnoseRij>(DiagnoseRegels());
         OnPropertyChanged(nameof(HeeftProblemen));
+        OnPropertyChanged(nameof(HeeftBronnen));
+        OnPropertyChanged(nameof(HeeftGeenBronnen));
+        OnPropertyChanged(nameof(HeeftOntbrekend));
         OnPropertyChanged(nameof(ProbleemKop));
         OnPropertyChanged(nameof(DatabaseTekst));
+    }
+
+    IEnumerable<DiagnoseRij> DiagnoseRegels()
+    {
+        var totalen = _db.Totalen();
+        var debugmap = Path.Combine(AppPaden.GegevensMap(), "debug");
+        yield return new DiagnoseRij { Label = "Build", Waarde = "Debug · alleen deze Ubuntu-computer" };
+        yield return new DiagnoseRij { Label = "Systeem", Waarde = System.Runtime.InteropServices.RuntimeInformation.OSDescription };
+        yield return new DiagnoseRij { Label = "Runtime", Waarde = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription };
+        yield return new DiagnoseRij { Label = "Versie", Waarde = AppBijwerker.VersieTekst };
+        yield return new DiagnoseRij { Label = "Database", Waarde = _db.Pad };
+        yield return new DiagnoseRij { Label = "Nummers", Waarde = totalen.Nummers.ToString(Nl.Cultuur) };
+        yield return new DiagnoseRij { Label = "Artiesten", Waarde = totalen.Artiesten.ToString(Nl.Cultuur) };
+        yield return new DiagnoseRij { Label = "Albums", Waarde = totalen.Albums.ToString(Nl.Cultuur) };
+        yield return new DiagnoseRij { Label = "Zoekindex", Waarde = _db.ZoekindexKlaar ? "Klaar" : "Bezig" };
+        yield return new DiagnoseRij { Label = "Debugmap", Waarde = debugmap };
+        yield return new DiagnoseRij { Label = "Meenemen", Waarde = "Nee. Een Windows-uitgave maakt deze map niet aan." };
     }
 
     static ProbleemRij NaarProbleem(ScanIssue probleem)
